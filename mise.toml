@@ -1,0 +1,59 @@
+[settings]
+experimental = true
+lockfile_platforms = ["macos-arm64", "linux-x64"]
+
+[tools]
+node = "24.18.0"
+go = "1.27.4"
+golangci-lint = "2.15.0"
+hk = "2.15.0"
+pitchfork = "2.37.0"
+
+[env]
+GOTOOLCHAIN = "local"
+
+[tasks.deps]
+dir = "frontend"
+run = "npm ci"
+
+[tasks.lint]
+depends = ["lint:go", "lint:web"]
+
+[tasks."lint:go"]
+dir = "backend"
+run = "golangci-lint run ./..."
+
+[tasks."lint:web"]
+dir = "frontend"
+run = "npm run lint"
+
+[tasks.typecheck]
+dir = "frontend"
+run = "npm run typecheck"
+
+[tasks."build:server"]
+dir = "backend"
+run = "go build -o ../build/server ."
+
+[tasks."build:web"]
+dir = "frontend"
+run = "npm run build"
+
+[tasks.build]
+depends = ["build:server", "build:web"]
+
+[tasks.test]
+depends = ["build"]
+run = ["go -C backend test ./...", "npm --prefix frontend test"]
+
+[tasks.check]
+depends = ["lint", "typecheck", "test"]
+
+[daemons.web]
+run = "exec npm --prefix frontend run dev"
+ready_port = 5173
+
+[daemons.server]
+init = ["mise run build"]
+run = "exec ./build/server"
+ready_port = 8080
