@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -37,9 +38,12 @@ func main() {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
+	validateCatalog := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
+		ErrorHandlerWithOpts: catalogValidationError,
+	})
 	generated.HandlerWithOptions(generated.NewStrictHandler(catalog{db}, nil), generated.StdHTTPServerOptions{
 		BaseRouter:  mux,
-		Middlewares: []generated.MiddlewareFunc{middleware.OapiRequestValidator(spec)},
+		Middlewares: []generated.MiddlewareFunc{validateCatalog},
 	})
 	dist := os.DirFS(*dir)
 	serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
@@ -66,4 +70,14 @@ func main() {
 	}
 	fmt.Printf("Listening on http://%s\n", listener.Addr())
 	log.Fatal(server.Serve(listener))
+}
+
+// The generated router already matched this parameterless GET. A disagreement
+// with its embedded schema is an internal error, not a missing meeting type.
+func catalogValidationError(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
+	log.Printf("validate catalog request: %v", err)
+	response := generated.ListMeetingTypes500JSONResponse{Code: generated.InternalError}
+	if err := response.VisitListMeetingTypesResponse(w); err != nil {
+		log.Printf("write catalog error: %v", err)
+	}
 }

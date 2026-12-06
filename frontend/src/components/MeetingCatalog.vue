@@ -16,7 +16,7 @@ function usable(item: MeetingType | null) {
 async function load() {
   state.value = { status: 'loading' }
   try {
-    const { response, data } = await listMeetingTypes({ throwOnError: true })
+    const { response, data } = await listMeetingTypes({ throwOnError: true, redirect: 'error' })
     const mediaType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
     if (response.status === 200 && mediaType === 'application/json' && Array.isArray(data) && data.every(usable)) {
       state.value = { status: 'ready', types: data }
@@ -41,7 +41,7 @@ onMounted(load)
     <p v-else-if="!state.types.length" role="status">Пока нет типов встреч</p>
     <ul v-else class="grid gap-4 text-left">
       <li v-for="type in state.types" :key="type.id" class="rounded-xl border bg-card p-5">
-        <h2 class="text-xl font-semibold wrap-anywhere">{{ type.title }}</h2>
+        <h2 class="text-xl font-semibold whitespace-pre-wrap wrap-anywhere">{{ type.title }}</h2>
         <p class="my-2 whitespace-pre-wrap wrap-anywhere">{{ type.description }}</p>
         <p class="text-sm text-muted-foreground">{{ type.durationMinutes }} минут</p>
       </li>
