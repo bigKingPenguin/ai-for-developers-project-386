@@ -11,10 +11,10 @@ pitchfork = "2.37.0"
 
 [env]
 GOTOOLCHAIN = "local"
+CGO_ENABLED = "0"
 
 [tasks.deps]
-dir = "frontend"
-run = "npm ci"
+run = ["npm --prefix frontend ci", "npm --prefix contract ci", "go -C backend mod download", "frontend/node_modules/.bin/playwright-core install --with-deps chromium --only-shell"]
 
 [tasks.lint]
 depends = ["lint:go", "lint:web"]
@@ -47,12 +47,17 @@ depends = ["build"]
 run = ["go -C backend test ./...", "npm --prefix frontend test"]
 
 [tasks."test:focus"]
-depends = ["build:web"]
+depends = ["build"]
 dir = "frontend"
 run = "node --test tests/focus.browser.ts"
 
+[tasks."test:catalog"]
+depends = ["build"]
+dir = "frontend"
+run = "node --test tests/catalog.browser.ts"
+
 [tasks.check]
-depends = ["lint", "typecheck", "test"]
+depends = ["api:check", "lint", "typecheck", "test", "test:focus", "test:catalog"]
 
 [daemons.web]
 run = "exec npm --prefix frontend run dev"
@@ -62,3 +67,9 @@ ready_port = 5173
 init = ["mise run build"]
 run = "exec ./build/server"
 ready_port = 8080
+
+[tasks."api:generate"]
+run = "node contract/generate.mjs update"
+
+[tasks."api:check"]
+run = "node contract/generate.mjs check"

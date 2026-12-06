@@ -67,6 +67,10 @@ mise run deps
 mise exec -- hk install --mise
 ```
 
+Каталог `/book` показывает типы встреч из SQLite. Новая база пуста; интерфейс создания типов в первую функцию не входит. По умолчанию сервер хранит базу в `data/calendar.sqlite`, путь можно изменить переменной `BOOKING_DB`.
+
+В Docker запустите `docker compose up --build` и откройте `http://127.0.0.1:8080/book`. Именованный том `calendar` сохраняет базу при замене контейнера.
+
 ## Команды разработки
 
 Запускайте команды из корня репозитория.
@@ -81,7 +85,9 @@ mise exec -- hk install --mise
 | `mise run typecheck` | Проверить типы Vue-компонентов, тестов и конфигурации Vite. |
 | `mise run build` | Собрать `frontend/dist/` и `build/server`. |
 | `mise run test` | Собрать приложение, запустить `go test` и дымовой HTTP-тест Vitest. |
-| `mise run test:focus` | Проверить переходы клавишей Tab и видимую обводку ссылок в собранном приложении. Нужен установленный Google Chrome. |
+| `mise run api:generate` / `mise run api:check` | Обновить OpenAPI и код из TypeSpec / проверить актуальность без изменения рабочей копии. |
+| `mise run test:catalog` | Проверить каталог и обновление страницы в браузере на Go-сервере с временной SQLite. |
+| `mise run test:focus` | Проверить переходы клавишей Tab и видимую обводку ссылок в собранном приложении. Chromium для Playwright устанавливает `mise run deps`. |
 | `mise run check` | Выполнить все проверки, как в CI при каждом push. Уже запущенные демоны для теста не нужны. |
 
 Хук `pre-commit` проверяет линтинг и типы. Для сообщений коммитов используется Conventional Commits, например `chore: настроить сборку`.

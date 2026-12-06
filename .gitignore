@@ -2,3 +2,9 @@
 /build/
 /frontend/dist/
 /frontend/node_modules/
+/contract/node_modules/
+/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

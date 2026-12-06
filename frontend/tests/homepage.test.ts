@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { createApp } from 'vue'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import App from '../src/App.vue'
+
+vi.mock('../src/api/generated', () => ({ listMeetingTypes: () => new Promise(() => {}) }))
 
 let app: ReturnType<typeof createApp>
 
@@ -30,8 +32,8 @@ test('с главной можно перейти в каталог типов �
 })
 
 test.each([
-  ['/book', 'Каталог типов встреч', 'Выбор типа встречи и запись на встречу пока недоступны.'],
-  ['/b%6Fok', 'Каталог типов встреч', 'Выбор типа встречи и запись на встречу пока недоступны.'],
+  ['/book', 'Каталог типов встреч', 'Загружаем типы встреч…'],
+  ['/b%6Fok', 'Каталог типов встреч', 'Загружаем типы встреч…'],
   ['/manage', 'Управление встречами', 'Создание типов встреч и просмотр предстоящих записей пока недоступны.'],
 ])('по адресу %s доступны сообщение раздела и возврат на главную', (path, title, message) => {
   openPage(path)

@@ -2,6 +2,7 @@
 import { ArrowLeft, CalendarDays, SlidersHorizontal } from '@lucide/vue'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
+import MeetingCatalog from './components/MeetingCatalog.vue'
 import { matchSectionPath, sectionPaths } from './sectionPaths'
 
 const sections = [
@@ -9,7 +10,6 @@ const sections = [
     path: sectionPaths.catalog,
     title: 'Запись на встречу',
     sectionTitle: 'Каталог типов встреч',
-    message: 'Выбор типа встречи и запись на встречу пока недоступны.',
     description: 'Выберите тип встречи и забронируйте удобное время.',
     action: 'Записаться',
     variant: 'default',
@@ -41,10 +41,11 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
       </div>
     </header>
 
-    <main v-if="currentSection" class="mx-auto flex max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+    <main v-if="currentSection" class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
       <component :is="currentSection.icon" class="mb-5 size-8 text-primary" aria-hidden="true" />
       <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ currentSection.sectionTitle }}</h1>
-      <p class="mt-4 text-pretty leading-relaxed text-muted-foreground">{{ currentSection.message }}</p>
+      <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />
+      <p v-else class="mt-4 text-pretty leading-relaxed text-muted-foreground">{{ currentSection.message }}</p>
       <Button as="a" href="/" variant="outline" size="lg" class="mt-8">
         <ArrowLeft aria-hidden="true" /> На главную
       </Button>
