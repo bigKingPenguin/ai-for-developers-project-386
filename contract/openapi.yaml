@@ -1,0 +1,68 @@
+openapi: 3.0.0
+info:
+  title: By Appointment Only
+  version: 0.0.0
+tags: []
+paths:
+  /api/meeting-types:
+    get:
+      operationId: listMeetingTypes
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - internal_error
+                required:
+                  - code
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - service_unavailable
+                required:
+                  - code
+components:
+  schemas:
+    MeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          minLength: 1
+        title:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 60

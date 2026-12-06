@@ -10,6 +10,9 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
+	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
 func main() {
@@ -17,11 +20,27 @@ func main() {
 	dir := flag.String("dir", "frontend/dist", "directory containing the built frontend")
 	flag.Parse()
 
+	dbPath := os.Getenv("BOOKING_DB")
+	if dbPath == "" {
+		dbPath = "data/calendar.sqlite"
+	}
+	db, err := openCalendar(dbPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	spec, err := generated.GetSpec()
+	if err != nil {
+		log.Fatal(err)
+	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
+	generated.HandlerWithOptions(generated.NewStrictHandler(catalog{db}, nil), generated.StdHTTPServerOptions{
+		BaseRouter:  mux,
+		Middlewares: []generated.MiddlewareFunc{middleware.OapiRequestValidator(spec)},
+	})
 	dist := os.DirFS(*dir)
 	serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
 		info, err := fs.Stat(dist, name)

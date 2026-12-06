@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
-import { preview } from 'vite'
+import { startServer } from './testServer.ts'
 
 function luminance(pixel: number[]) {
   const [red, green, blue] = pixel.slice(0, 3).map((channel) => {
@@ -12,11 +12,11 @@ function luminance(pixel: number[]) {
 }
 
 test('Tab последовательно выделяет ссылки контрастной обводкой', async (context) => {
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  const server = await startServer()
   context.after(() => server.close())
-  const browser = await chromium.launch({ channel: 'chrome' })
+  const browser = await chromium.launch()
   context.after(() => browser.close())
-  const page = await browser.newPage({ baseURL: server.resolvedUrls!.local[0] })
+  const page = await browser.newPage({ baseURL: server.address })
 
   for (const [path, labels] of [
     ['/', ['Записаться', 'Управление']],
