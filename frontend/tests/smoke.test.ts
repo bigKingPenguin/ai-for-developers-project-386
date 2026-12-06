@@ -22,7 +22,7 @@ test('собранный сервер открывает публичные ст
     const address = /^Listening on (http:\/\/127\.0\.0\.1:\d+)$/.exec(line)?.[1]
     if (!address) throw new Error(`Неожиданный адрес сервера: ${line}`)
 
-    for (const path of ['/', '/book', '/manage']) {
+    for (const path of ['/', '/book', '/manage', '/b%6Fok']) {
       const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
       expect(response.status, path).toBe(200)
       expect(response.headers.get('content-type')).toContain('text/html')

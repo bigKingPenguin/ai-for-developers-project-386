@@ -2,10 +2,11 @@
 import { ArrowLeft, CalendarDays, SlidersHorizontal } from '@lucide/vue'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
+import { matchSectionPath, sectionPaths } from './sectionPaths'
 
 const sections = [
   {
-    path: '/book',
+    path: sectionPaths.catalog,
     title: 'Запись на встречу',
     sectionTitle: 'Каталог типов встреч',
     message: 'Выбор типа встречи и запись на встречу пока недоступны.',
@@ -15,7 +16,7 @@ const sections = [
     icon: CalendarDays,
   },
   {
-    path: '/manage',
+    path: sectionPaths.management,
     title: 'Управление встречами',
     sectionTitle: 'Управление встречами',
     message: 'Создание типов встреч и просмотр предстоящих записей пока недоступны.',
@@ -26,7 +27,8 @@ const sections = [
   },
 ] as const
 
-const currentSection = sections.find(section => section.path === window.location.pathname)
+const currentPath = matchSectionPath(window.location.pathname)
+const currentSection = sections.find(section => section.path === currentPath)
 </script>
 
 <template>
