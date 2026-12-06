@@ -27,15 +27,23 @@ async function generate(destination) {
     '-o', join(destination, go, 'api.gen.go'), spec], { cwd: join(root, 'backend'), stdio: 'inherit' })
 }
 
-async function files(base, path) {
-  try {
-    const entries = await readdir(join(base, path), { withFileTypes: true })
-    return (await Promise.all(entries.map(entry => files(base, join(path, entry.name))))).flat()
-  } catch (error) {
-    if (error.code === 'ENOENT') return []
-    if (error.code === 'ENOTDIR') return [path]
-    throw error
+async function generatedEntries(base) {
+  const entries = new Map()
+  async function visit(directory, insideOutput) {
+    for (const entry of await readdir(join(base, directory), { withFileTypes: true })) {
+      const path = join(directory, entry.name)
+      const include = insideOutput || outputs.includes(path)
+      if (!include && !outputs.some(output => output.startsWith(`${path}/`))) continue
+      if (entry.isDirectory()) {
+        if (include) entries.set(path, 'directory')
+        await visit(path, include)
+      } else {
+        entries.set(path, entry.isFile() ? 'file' : 'unsupported')
+      }
+    }
   }
+  await visit('', false)
+  return entries
 }
 
 const [mode, destination] = process.argv.slice(2)
@@ -45,18 +53,19 @@ if (mode === 'emit' && destination) {
   const temp = await mkdtemp(join(tmpdir(), 'booking-contract-'))
   try {
     await generate(temp)
-    for (const path of outputs) {
-      if (mode === 'update') {
+    if (mode === 'update') {
+      for (const path of outputs) {
         await mkdir(dirname(join(root, path)), { recursive: true })
         await rm(join(root, path), { recursive: true, force: true })
         await cp(join(temp, path), join(root, path), { recursive: true })
-        continue
       }
-      const expected = await files(temp, path)
-      const actual = await files(root, path)
-      for (const name of new Set([...expected, ...actual])) {
-        const same = expected.includes(name) && actual.includes(name) &&
-          (await readFile(join(root, name))).equals(await readFile(join(temp, name)))
+    } else {
+      const expected = await generatedEntries(temp)
+      const actual = await generatedEntries(root)
+      for (const name of new Set([...expected.keys(), ...actual.keys()])) {
+        const type = expected.get(name)
+        const same = type === actual.get(name) && (type === 'directory' ||
+          (type === 'file' && (await readFile(join(root, name))).equals(await readFile(join(temp, name)))))
         if (!same) {
           console.error(`Generated file differs: ${name}`)
           process.exitCode = 1
