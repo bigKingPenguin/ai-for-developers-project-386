@@ -79,6 +79,7 @@ mise exec -- hk install --mise
 | `mise run typecheck` | Проверить типы Vue-компонентов, тестов и конфигурации Vite. |
 | `mise run build` | Собрать `frontend/dist/` и `build/server`. |
 | `mise run test` | Собрать приложение, запустить `go test` и дымовой HTTP-тест Vitest. |
+| `mise run test:focus` | Проверить переходы клавишей Tab и видимую обводку ссылок в собранном приложении. Нужен установленный Google Chrome. |
 | `mise run check` | Выполнить все проверки, как в CI при каждом push. Уже запущенные демоны для теста не нужны. |
 
 Хук `pre-commit` проверяет линтинг и типы. Для сообщений коммитов используется Conventional Commits, например `chore: настроить сборку`.

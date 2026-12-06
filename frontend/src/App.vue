@@ -29,6 +29,7 @@ const sections = [
 
 const currentPath = matchSectionPath(window.location.pathname)
 const currentSection = sections.find(section => section.path === currentPath)
+document.title = currentSection ? `${currentSection.sectionTitle} — By Appointment Only` : 'By Appointment Only'
 </script>
 
 <template>

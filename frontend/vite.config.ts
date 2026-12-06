@@ -6,9 +6,17 @@ import type { PreviewServer, ViteDevServer } from 'vite'
 import { matchSectionPath } from './src/sectionPaths.ts'
 
 function serveSectionPages(server: ViteDevServer | PreviewServer) {
-  server.middlewares.use((request, _response, next) => {
-    const path = request.url?.split('?')[0] ?? ''
-    if (matchSectionPath(path)) request.url = '/index.html'
+  // После раздачи ресурсов Vite мог подставить .html для адреса без расширения.
+  return () => server.middlewares.use((request, response, next) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return next()
+    const path = request.originalUrl?.split('?')[0] ?? ''
+    if (path === '/' || matchSectionPath(path)) {
+      request.url = '/index.html'
+    } else if (request.url?.endsWith('.html') && !path.endsWith('.html')) {
+      response.statusCode = 404
+      response.end()
+      return
+    }
     next()
   })
 }

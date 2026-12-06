@@ -1,0 +1,23 @@
+import { createServer, preview } from 'vite'
+import { expect, test } from 'vitest'
+
+test.each(['dev', 'preview'])('Vite %s отдаёт публичные страницы и ресурсы, но не подбирает HTML для /index', async (mode) => {
+  const server = mode === 'dev'
+    ? await (await createServer({ cacheDir: 'node_modules/.cache/vite-route-test', server: { port: 0, hmr: false }, logLevel: 'error' })).listen()
+    : await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+
+  try {
+    const base = server.resolvedUrls!.local[0]
+    for (const path of ['/', '/book', '/manage', '/b%6Fok', '/bao-dial.svg', '/index', '/assets/']) {
+      const response = await fetch(new URL(path, base), { headers: { Accept: 'text/html' }, redirect: 'error' })
+      if (path === '/index' || path === '/assets/') {
+        expect(response.status, path).toBe(404)
+      } else {
+        expect(response.status, path).toBe(200)
+        expect(response.headers.get('content-type'), path).toContain(path.endsWith('.svg') ? 'image/svg+xml' : 'text/html')
+      }
+    }
+  } finally {
+    await server.close()
+  }
+})

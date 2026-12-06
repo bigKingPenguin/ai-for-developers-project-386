@@ -46,6 +46,11 @@ depends = ["build:server", "build:web"]
 depends = ["build"]
 run = ["go -C backend test ./...", "npm --prefix frontend test"]
 
+[tasks."test:focus"]
+depends = ["build:web"]
+dir = "frontend"
+run = "node --test tests/focus.browser.ts"
+
 [tasks.check]
 depends = ["lint", "typecheck", "test"]
 

@@ -29,7 +29,14 @@ test('собранный сервер открывает публичные ст
       expect(await response.text()).toContain('<title>By Appointment Only</title>')
     }
 
-    for (const path of ['/unknown', '/manage/unknown', '/missing.svg']) {
+    const index = await fetch(address, { signal })
+    const asset = /<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"/.exec(await index.text())?.[1]
+    if (!asset) throw new Error('В HTML не найден скрипт сборки')
+    const script = await fetch(`${address}${asset}`, { signal, redirect: 'error' })
+    expect(script.status).toBe(200)
+    expect(script.headers.get('content-type')).toContain('javascript')
+
+    for (const path of ['/unknown', '/manage/unknown', '/missing.svg', '/assets', '/assets/', '/index']) {
       const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
       expect(response.status, path).toBe(404)
     }
