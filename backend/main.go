@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"path/filepath"
 	"time"
 )
 
@@ -18,8 +19,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	mux := http.NewServeMux()
+	servePage := func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(*dir, "index.html"))
+	}
+	mux.HandleFunc("GET /book", servePage)
+	mux.HandleFunc("GET /manage", servePage)
+	mux.Handle("GET /", http.FileServer(http.Dir(*dir)))
+
 	server := &http.Server{
-		Handler:           http.FileServer(http.Dir(*dir)),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	fmt.Printf("Listening on http://%s\n", listener.Addr())

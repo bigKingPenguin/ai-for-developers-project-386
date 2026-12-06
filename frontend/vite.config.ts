@@ -2,9 +2,27 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import type { PreviewServer, ViteDevServer } from 'vite'
+
+function serveSectionPages(server: ViteDevServer | PreviewServer) {
+  server.middlewares.use((request, _response, next) => {
+    const path = request.url?.split('?')[0]
+    if (path === '/book' || path === '/manage') request.url = '/index.html'
+    next()
+  })
+}
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  appType: 'mpa',
+  plugins: [
+    vue(),
+    tailwindcss(),
+    {
+      name: 'public-section-pages',
+      configureServer: serveSectionPages,
+      configurePreviewServer: serveSectionPages,
+    },
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

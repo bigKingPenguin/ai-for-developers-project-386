@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
-test('собранный сервер отвечает главной страницей', async () => {
+test('собранный сервер открывает публичные страницы и возвращает 404 для неизвестных адресов', async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const server = spawn('./build/server', ['-addr', '127.0.0.1:0'], {
     cwd: root,
@@ -22,10 +22,17 @@ test('собранный сервер отвечает главной стран
     const address = /^Listening on (http:\/\/127\.0\.0\.1:\d+)$/.exec(line)?.[1]
     if (!address) throw new Error(`Неожиданный адрес сервера: ${line}`)
 
-    const response = await fetch(address, { signal, redirect: 'error' })
-    expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toContain('text/html')
-    expect(await response.text()).toContain('<title>By Appointment Only</title>')
+    for (const path of ['/', '/book', '/manage']) {
+      const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
+      expect(response.status, path).toBe(200)
+      expect(response.headers.get('content-type')).toContain('text/html')
+      expect(await response.text()).toContain('<title>By Appointment Only</title>')
+    }
+
+    for (const path of ['/unknown', '/manage/unknown', '/missing.svg']) {
+      const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
+      expect(response.status, path).toBe(404)
+    }
   } finally {
     output.close()
     server.kill()
