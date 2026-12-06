@@ -11,6 +11,7 @@ pitchfork = "2.37.0"
 
 [env]
 GOTOOLCHAIN = "local"
+CGO_ENABLED = "0"
 
 [tasks.deps]
 run = ["npm --prefix frontend ci", "npm --prefix contract ci", "go -C backend mod download", "frontend/node_modules/.bin/playwright-core install --with-deps chromium --only-shell"]
