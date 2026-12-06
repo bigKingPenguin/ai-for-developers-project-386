@@ -14,3 +14,17 @@
 
 - `mise run test` собирает frontend и Go-бинарник перед запуском Go-тестов и Vitest. Для запуска только HTTP smoke test: `mise run build && mise exec -- npm --prefix frontend test -- tests/smoke.test.ts`. Запускать dev daemons не требуется.
 - Тест запускает `./build/server` из корня репозитория, чтобы сервер нашёл `frontend/dist` по относительному пути. Порт, назначенный ОС, тест читает из **первой строки stdout** (`Listening on http://127.0.0.1:<port>`), затем проверяет HTML title `By Appointment Only`. При изменении этой строки или заголовка страницы обновите тест.
+
+## Agent skills
+
+### Issue tracker
+
+Задачи и спецификации ведём в GitHub Issues. См. [правила работы с трекером](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+При разборе задач используйте [таблицу меток](docs/agents/triage-labels.md).
+
+### Domain docs
+
+У сервиса бронирования один предметный контекст. См. [правила работы с глоссарием и архитектурными решениями](docs/agents/domain.md).
