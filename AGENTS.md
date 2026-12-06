@@ -8,13 +8,14 @@
 - После клонирования выполните `mise trust`, `mise install --locked`, затем `mise run deps` (`npm ci` в `frontend/`). Разовые команды запускайте через `mise exec -- …`, чтобы использовать закреплённые версии инструментов.
 - `mise run check` запускает те же проверки, что и CI. По отдельности: `mise run lint:go` (включает gofmt), `mise run lint:web`, `mise run typecheck` (Vue, конфигурация Vite и тесты).
 - Все коммиты проекта должны соответствовать Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:` и т. д.). Установите Git-хуки для текущего клона: `mise exec -- hk install --mise`. `commit-msg` проверяет формат сообщения, а `pre-commit` запускает только lint и typecheck.
+- Каждый коммит реализации должен содержать ссылку на соответствующий GitHub Issue в формате `(#номер)`, например `feat: добавить просмотр каталога (#12)`.
 - `mise daemons start` запускает Vite на порту `5173` и Go-сервер с собранным frontend на `8080`. Если изменения видны только на `5173`, выполните `mise daemons restart server`: команда пересоберёт Go-бинарник и `frontend/dist/`. Остановка обоих процессов — `mise daemons stop`.
 
 ## Изменение API-контракта
 
 Порядок согласован в [ADR о контракте TypeSpec](docs/adr/0004-typespec-api-contract.md); задачи `api:generate` и `api:check` появятся при реализации цепочки.
 
-- Меняйте HTTP-контракт только в TypeSpec (точка входа `contract/main.tsp`). После изменения из корня запускайте `mise run api:generate`. Коммитьте `contract/openapi.yaml`, `frontend/src/api/generated/` и `backend/internal/api/generated/` вместе с исходником. Ручные правки сгенерированных файлов запрещены.
+- Меняйте HTTP-контракт только в TypeSpec (точка входа `contract/main.tsp`). После изменения из корня запускайте `mise run api:generate`. Коммитьте `contract/openapi.yaml`, `frontend/src/api/generated/` и `backend/internal/api/generated/api.gen.go` вместе с исходником. Ручные правки сгенерированных файлов запрещены.
 - Для проверки запускайте `mise run api:check` напрямую или в составе `mise run check`, без предварительного `api:generate`. Проверка должна сообщать об отсутствующих, изменённых и лишних файлах, сохраняя рабочее дерево.
 - В Vue используйте сгенерированный SDK без ручных копий моделей и HTTP-запросов. В Go реализуйте сгенерированный интерфейс обработчиков; бизнес-логику держите вне сгенерированных файлов.
 
