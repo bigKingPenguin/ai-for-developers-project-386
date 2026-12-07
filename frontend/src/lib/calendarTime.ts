@@ -1,4 +1,11 @@
 // The API returns Moscow calendar dates and wall times independently of the browser zone.
+const monthDay = new Intl.DateTimeFormat('ru-RU', { month: 'long', day: 'numeric', timeZone: 'UTC' })
+const weekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' })
+export function displayDate(date: string) {
+  const millis = calendarDateMillis(date)
+  return `${monthDay.format(millis)}, ${weekday.format(millis)}`
+}
+
 export function calendarDateMillis(value: unknown) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN
   const date = new Date(`${value}T00:00:00Z`)

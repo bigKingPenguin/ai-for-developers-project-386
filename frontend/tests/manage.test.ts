@@ -26,7 +26,7 @@ function openManage() {
 }
 
 async function openForm() {
-  button('Создать тип').click()
+  button('Создать формат').click()
   await nextTick()
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull())
 }
@@ -49,7 +49,7 @@ afterEach(() => {
 async function openUpcoming() {
   list.mockResolvedValue(success([]))
   openManage()
-  await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного типа встречи'))
+  await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного формата встречи'))
   expect(upcoming).not.toHaveBeenCalled()
   button('Предстоящие встречи').focus()
   await nextTick()
@@ -90,9 +90,9 @@ test.each([
   await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить предстоящие встречи'))
   expect(text()).not.toContain('Предстоящих встреч нет')
   button('Попробовать снова').click()
-  await vi.waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(2))
-  const [current, future] = document.querySelectorAll('li')
-  for (const value of ['Сейчас', '2026-12-15', '10:30–11:00', item.title, item.description, appointment.guestName, appointment.guestEmail]) {
+  await vi.waitFor(() => expect(document.querySelectorAll('main li')).toHaveLength(2))
+  const [current, future] = document.querySelectorAll('main li')
+  for (const value of ['Сейчас', '15 декабря, вторник', '10:30–11:00', item.title, item.description, appointment.guestName, appointment.guestEmail]) {
     expect(current.textContent).toContain(value)
   }
   expect(future.textContent).not.toContain('Сейчас')
@@ -106,8 +106,8 @@ test('после создания владелец видит успех; при
   let resolve!: (value: unknown) => void
   create.mockReturnValueOnce(new Promise(done => { resolve = done }))
   openManage()
-  expect(text()).toContain('Загружаем типы встреч…')
-  await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного типа встречи'))
+  expect(text()).toContain('Загружаем форматы встреч…')
+  await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного формата встречи'))
   await openForm()
   expect(input('title').value).toBe('')
   expect(input('description').value).toBe('')
@@ -120,8 +120,8 @@ test('после создания владелец видит успех; при
   expect(button('Сохраняем…').disabled).toBe(true)
   expect(create).toHaveBeenCalledTimes(1)
   resolve(success(item, 201))
-  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить типы встреч'))
-  expect(text()).toContain('Тип встречи создан')
+  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить форматы встреч'))
+  expect(text()).toContain('Формат встречи создан')
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   button('Попробовать снова').click()
   await vi.waitFor(() => expect(text()).toContain(item.description))
@@ -167,13 +167,13 @@ test.each(examples)('$name: форма и API используют общие п
   } else {
     expect(create.mock.calls[0][0].body[e.field]).toBe(normalized)
   }
-  await vi.waitFor(() => expect(text()).toContain('Тип встречи создан'))
+  await vi.waitFor(() => expect(text()).toContain('Формат встречи создан'))
   expect(create).toHaveBeenCalledTimes(1)
 })
 
 const refused = (status: number, error: unknown) => ({ response: Response.json(error, { status }), error })
-const duplicate = 'Тип встречи с таким названием, описанием и длительностью уже существует'
-const unavailable = 'Не удалось создать тип встречи. Попробуйте ещё раз'
+const duplicate = 'Формат встречи с таким названием, описанием и длительностью уже существует'
+const unavailable = 'Не удалось создать формат встречи. Попробуйте ещё раз'
 
 test.each([
   ['полный дубликат', refused(409, { code: 'duplicate_meeting_type' }), duplicate],
@@ -220,6 +220,6 @@ test('422 от SDK показывает ошибку только у нужно�
   duration().dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }))
   await vi.waitFor(() => expect(duration().textContent.trim()).toBe('60 минут'))
   submit()
-  await vi.waitFor(() => expect(text()).toContain('Тип встречи создан'))
+  await vi.waitFor(() => expect(text()).toContain('Формат встречи создан'))
   expect(create.mock.calls[1][0].body.durationMinutes).toBe(60)
 })

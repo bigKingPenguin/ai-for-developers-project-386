@@ -2,7 +2,7 @@
 import { listUpcomingAppointments, type UpcomingAppointment } from '../api/generated'
 import { trimMeetingText, usableMeetingType } from '../meetingType'
 import { useList } from '../lib/useList'
-import { calendarDateMillis, isWorkday, isWorkingSlot } from '../lib/calendarTime'
+import { calendarDateMillis, displayDate, isWorkday, isWorkingSlot } from '../lib/calendarTime'
 import { validateContacts } from '../lib/guestContacts'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
@@ -33,15 +33,20 @@ function usableUpcoming(item: UpcomingAppointment | null) {
     </div>
     <template v-else>
       <p class="mb-4">Часовой пояс: МСК (UTC+3)</p>
-      <ol class="grid gap-4 text-left">
+      <ol class="space-y-3">
         <li v-for="appointment in state.items" :key="appointment.id">
-          <Card class="gap-1 p-5 wrap-anywhere">
-            <strong v-if="appointment.isCurrent">Сейчас</strong>
-            <p>{{ appointment.date }}, {{ appointment.start }}–{{ appointment.end }}</p>
-            <h2 class="text-xl font-semibold whitespace-pre-wrap">{{ appointment.meetingType.title }}</h2>
-            <p class="my-2 whitespace-pre-wrap">{{ appointment.meetingType.description }}</p>
-            <p class="whitespace-pre-wrap">Имя: {{ appointment.guestName }}</p>
-            <p>Email: {{ appointment.guestEmail }}</p>
+          <Card class="gap-4 p-5 wrap-anywhere sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]">
+            <div>
+              <p class="mb-2 text-sm font-medium">{{ displayDate(appointment.date) }} · {{ appointment.start }}–{{ appointment.end }}</p>
+              <strong v-if="appointment.isCurrent">Сейчас</strong>
+              <h2 class="text-xl font-semibold whitespace-pre-wrap">{{ appointment.meetingType.title }}</h2>
+              <p class="mt-1 whitespace-pre-wrap">{{ appointment.meetingType.description }}</p>
+            </div>
+            <div class="border-t pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
+              <p class="mb-1 text-sm text-muted-foreground">Контакты гостя</p>
+              <p class="whitespace-pre-wrap">{{ appointment.guestName }}</p>
+              <p>{{ appointment.guestEmail }}</p>
+            </div>
           </Card>
         </li>
       </ol>

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "vue-sonner/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -137,4 +138,18 @@
   .field-feedback {
     @apply min-h-4 text-xs leading-4 text-destructive wrap-anywhere;
   }
+}
+
+[data-sonner-toast][data-styled=true]:is([data-type=success], [data-type=error]) {
+  background: #18181b;
+  color: white;
+  border-color: transparent;
+}
+[data-sonner-toast][data-styled=true][data-type=error] { background: #b91c1c; }
+[data-sonner-toast][data-styled=true] [data-description] { color: inherit; }
+
+input[data-slot=input]:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  box-shadow: inset 0 0 0 1000px var(--card), var(--tw-ring-shadow, 0 0 #0000);
 }

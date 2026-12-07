@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { chromium, type Locator } from 'playwright-core'
 import { startServer } from './testServer.ts'
+import { displayDate } from '../src/lib/calendarTime.ts'
 
 async function checkValidationLayout(form: Locator, submit: Locator, fields: number) {
   await submit.scrollIntoViewIfNeeded()
@@ -42,10 +43,10 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Управление' }).click()
-  await page.getByText('Вы ещё не создали ни одного типа встречи').waitFor()
+  await page.getByText('Вы ещё не создали ни одного формата встречи').waitFor()
   const headingTop = () => page.getByRole('heading', { level: 1 }).evaluate(el => el.getBoundingClientRect().top)
   const top = await headingTop()
-  await page.getByRole('button', { name: 'Создать тип' }).click()
+  await page.getByRole('button', { name: 'Создать формат' }).click()
   const form = page.getByRole('dialog')
   const save = form.getByRole('button', { name: 'Сохранить' })
   const cancel = form.getByRole('button', { name: 'Отмена' })
@@ -74,7 +75,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   if (viewport.width < 600) await hour.tap()
   else await hour.press('Enter')
   await save.click()
-  await page.getByText('Тип встречи создан', { exact: true }).waitFor()
+  await page.getByText('Формат встречи создан', { exact: true }).waitFor()
   await page.getByRole('listitem').getByText(description, { exact: true }).waitFor()
   assert.equal(await headingTop(), top)
   const tabsBox = (await page.getByRole('tablist').boundingBox())!
@@ -85,26 +86,57 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await page.goto('/book')
   const type = page.getByRole('listitem').filter({ hasText: description })
   await type.getByRole('button', { name: 'Выбрать' }).click()
-  const day = page.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}$/, disabled: false }).first()
-  const date = await day.innerText()
+  await page.waitForURL(/\/book\/[^/]+$/)
+  const timeUrl = page.url()
+  await page.locator('[data-slot=calendar-grid]').waitFor()
+  const day = page.locator('[data-slot=calendar-cell-trigger]:not([aria-disabled=true]):not([data-outside-view])').first()
+  if (!await day.count()) await page.getByRole('button', { name: 'Следующий месяц' }).click()
+  const date = displayDate((await day.getAttribute('data-value'))!)
   await day.click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-  await page.getByRole('button', { name: '10:00–11:00', exact: true }).click()
-  await checkValidationLayout(page.locator('form'), page.getByRole('button', { name: 'Проверить данные' }), 2)
+  await page.getByRole('button', { name: '10:00', exact: true }).click()
+  await checkValidationLayout(page.locator('form'), page.getByRole('button', { name: 'Перейти к подтверждению' }), 2)
   await page.getByLabel('Имя', { exact: true }).fill(name)
   await page.getByLabel('Email', { exact: true }).fill(email)
-  await page.getByRole('button', { name: 'Проверить данные' }).click()
-  const summary = [`${date}, 10:00–11:00`, title, description, `Имя: ${name}`, `Email: ${email}`]
-  for (const text of [...summary, '60 минут', 'Часовой пояс: МСК (UTC+3)']) {
+  await page.getByRole('button', { name: 'Перейти к подтверждению' }).click()
+  await page.waitForURL(`${timeUrl}/confirm`)
+  await page.goBack()
+  assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), email)
+  await page.goForward()
+  const summary = [title, description, name, email]
+  for (const text of [...summary, date, '10:00–11:00', '60 минут', 'Часовой пояс: МСК (UTC+3)']) {
     await page.getByText(text, { exact: true }).waitFor()
   }
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/appointments', async route => {
+    await gate
+    await route.continue()
+  })
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/appointments'))
   await page.getByRole('button', { name: 'Подтвердить бронирование' }).click()
-  await page.getByText('Вы записаны', { exact: true }).waitFor()
+  await submitted
+  const attemptedBack = page.waitForURL('**/book')
+  await page.evaluate(() => history.go(-2))
+  await attemptedBack
+  await page.waitForURL(`${timeUrl}/confirm`)
+  assert.ok(await page.getByRole('button', { name: 'Подтверждаем бронирование…' }).isDisabled())
+  release()
+  await page.getByText('Встреча забронирована', { exact: true }).waitFor()
+  await page.waitForURL('**/book')
+  await page.goBack()
+  await page.locator('[data-slot=calendar-grid]').waitFor()
+  assert.equal(await page.locator('input[name=guestEmail]').count(), 0)
+  await page.goto(`${timeUrl}/confirm`)
+  await page.waitForURL(timeUrl)
+  await page.locator('[data-slot=calendar-grid]').waitFor()
 
   await page.goto('/manage')
   await page.getByRole('tab', { name: 'Предстоящие встречи' }).click()
   const appointment = page.getByRole('listitem')
   for (const text of summary) await appointment.getByText(text, { exact: true }).waitFor()
+  await appointment.getByText(`${date} · 10:00–11:00`, { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Создать формат' }).count(), 0)
   await page.getByText('Часовой пояс: МСК (UTC+3)', { exact: true }).waitFor()
   assert.equal(await appointment.getByText('Сейчас', { exact: true }).count(), 0)
   assert.equal(await headingTop(), top)

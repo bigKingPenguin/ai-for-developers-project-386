@@ -14,6 +14,17 @@ function openCatalog() {
   app.mount('#app')
 }
 
+test('прямая ссылка на подтверждение без черновика заменяется до ответа каталога', async () => {
+  history.replaceState(null, '', '/book/m/confirm')
+  document.body.innerHTML = '<div id="app"></div>'
+  list.mockRejectedValueOnce(new Error('offline'))
+  app = createApp(App)
+  app.mount('#app')
+  expect(location.pathname).toBe('/book/m')
+  expect(document.querySelector('h1')?.textContent).toBe('Выберите дату и время')
+  await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toBe('Не удалось загрузить форматы встреч'))
+})
+
 const text = () => document.querySelector('main')!.textContent
 const success = (data: unknown) => ({ response: Response.json(data), data })
 
@@ -48,7 +59,7 @@ async function selectSecondType() {
 }
 
 function button(label: string) {
-  const result = [...document.querySelectorAll('main button')].find(el => el.textContent.trim() === label)
+  const result = [...document.querySelectorAll('main button')].find(el => el.textContent.trim() === label || el.getAttribute('data-value') === label)
   expect(result, `кнопка «${label}»`).toBeDefined()
   return result as HTMLButtonElement
 }
@@ -56,27 +67,27 @@ function button(label: string) {
 test('гость выбирает одноимённый тип по ID, доступную дату и слот по МСК', async () => {
   availability.mockResolvedValueOnce(success({ days }))
   await selectSecondType()
-  await vi.waitFor(() => expect(text()).toContain('2026-12-27'))
+  await vi.waitFor(() => expect(button('2026-12-27')).toBeDefined())
   expect(availability).toHaveBeenCalledWith(expect.objectContaining({ path: { meetingTypeId: 'z' } }))
   expect(text()).toContain('Часовой пояс: МСК (UTC+3)')
-  for (const day of days) expect(button(day.date).disabled).toBe(!day.slots.length)
+  for (const day of days) expect((button(day.date).getAttribute('aria-disabled') === 'true')).toBe(!day.slots.length)
   button('2026-12-14').click()
-  await vi.waitFor(() => button('11:00–11:30').click())
-  await vi.waitFor(() => expect(button('11:00–11:30').getAttribute('aria-pressed')).toBe('true'))
+  await vi.waitFor(() => button('11:00').click())
+  await vi.waitFor(() => expect(button('11:00').getAttribute('aria-pressed')).toBe('true'))
   button('2026-12-15').click()
-  await vi.waitFor(() => expect(button('11:00–11:30').getAttribute('aria-pressed')).toBe('false'))
+  await vi.waitFor(() => expect(button('11:00').getAttribute('aria-pressed')).toBe('false'))
 })
 
 test('всё окно занято: гость видит все даты и при возврате в каталог видит новый тип', async () => {
   availability.mockResolvedValueOnce(success({ days: days.map(day => ({ ...day, slots: [] })) }))
   await selectSecondType()
   await vi.waitFor(() => expect(text()).toContain('Нет свободного времени'))
-  for (const day of days) expect(button(day.date).disabled).toBe(true)
+  for (const day of days) expect((button(day.date).getAttribute('aria-disabled') === 'true')).toBe(true)
   list.mockResolvedValueOnce(success([
     { id: 'new', title: 'Вводная', description: 'Знакомство', durationMinutes: 15 },
     ...types,
   ]))
-  button('В каталог').click()
+  document.querySelector<HTMLAnchorElement>('main a')!.click()
   await vi.waitFor(() => expect(text()).toContain('Знакомство'))
   expect(text()).toContain('Собеседование')
   expect(list).toHaveBeenCalledTimes(2)
@@ -90,7 +101,7 @@ test('по будням доступны смежные слоты и грани
   availability.mockResolvedValueOnce(withSlots(...slots))
   await selectSecondType()
   await vi.waitFor(() => button('2026-12-14').click())
-  for (const slot of slots) expect(button(`${slot.start}–${slot.end}`).disabled).toBe(false)
+  for (const slot of slots) expect(button(slot.start).disabled).toBe(false)
 })
 
 test.each([
@@ -119,7 +130,7 @@ test.each([
   await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить доступное время'))
   expect(text()).not.toContain('Нет свободного времени')
   button('Попробовать снова').click()
-  await vi.waitFor(() => expect(text()).toContain('2026-12-27'))
+  await vi.waitFor(() => expect(button('2026-12-27')).toBeDefined())
   expect(list).toHaveBeenCalledTimes(1)
   expect(availability).toHaveBeenCalledTimes(2)
 })
@@ -133,7 +144,7 @@ test('при 404 meeting_type_not_found гость выбирает тип из 
   ]))
   await chosen
   await vi.waitFor(() => expect(text()).toContain('Знакомство'))
-  expect(text()).toContain('Выберите другой тип встречи')
+  expect(text()).toContain('Выберите другой формат встречи')
   expect(text()).not.toContain('Резюме')
   expect(button('Выбрать').disabled).toBe(false)
   expect(list).toHaveBeenCalledTimes(2)
@@ -145,11 +156,11 @@ test('гость отличает загрузку от пустого ката�
   const pending = new Promise(done => { resolve = done })
   list.mockReturnValueOnce(pending)
   openCatalog()
-  expect(text()).toContain('Загружаем типы встреч…')
-  expect(text()).not.toContain('Пока нет типов встреч')
+  expect(text()).toContain('Загружаем форматы встреч…')
+  expect(text()).not.toContain('Пока нет форматов встреч')
   resolve(success([]))
-  await vi.waitFor(() => expect(text()).toContain('Пока нет типов встреч'))
-  expect(text()).not.toContain('Загружаем типы встреч…')
+  await vi.waitFor(() => expect(text()).toContain('Пока нет форматов встреч'))
+  expect(text()).not.toContain('Загружаем форматы встреч…')
 })
 
 test.each([
@@ -166,8 +177,8 @@ test.each([
     { id: 'private-id', title: 'Консультация', description: 'Разбор резюме', durationMinutes: 30 },
   ]))
   openCatalog()
-  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить типы встреч'))
-  expect(text()).not.toContain('Пока нет типов встреч')
+  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить форматы встреч'))
+  expect(text()).not.toContain('Пока нет форматов встреч')
   const button = document.querySelector<HTMLButtonElement>('main button')!
   expect(button.textContent.trim()).toBe('Попробовать снова')
   button.click()

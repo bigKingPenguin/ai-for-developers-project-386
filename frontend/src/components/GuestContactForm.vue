@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, watch } from 'vue'
 import { contactMessage, validateContacts, type Contacts, type ContactErrors } from '../lib/guestContacts'
 import { trimMeetingText } from '../meetingType'
 import { Button } from './ui/button'
@@ -8,15 +9,20 @@ import { Label } from './ui/label'
 const contacts = defineModel<Contacts>({ required: true })
 const errors = defineModel<ContactErrors>('errors', { required: true })
 const emit = defineEmits<{ review: [] }>()
+const normalized = computed(() => ({
+  guestName: trimMeetingText(contacts.value.guestName),
+  guestEmail: trimMeetingText(contacts.value.guestEmail),
+}))
+for (const field of ['guestName', 'guestEmail'] as const) {
+  watch(() => contacts.value[field], () => {
+    if (errors.value[field]) errors.value = { ...errors.value, [field]: validateContacts(normalized.value)[field] }
+  }, { flush: 'sync' })
+}
 function review() {
-  const normalized = {
-    guestName: trimMeetingText(contacts.value.guestName),
-    guestEmail: trimMeetingText(contacts.value.guestEmail),
-  }
-  const validation = validateContacts(normalized)
+  const validation = validateContacts(normalized.value)
   errors.value = validation
   if (validation.guestName || validation.guestEmail) return
-  contacts.value = normalized
+  contacts.value = normalized.value
   emit('review')
 }
 </script>
@@ -34,6 +40,6 @@ function review() {
       @multiline-paste="errors.guestEmail = contactMessage('guestEmail', 'invalid_email')"
       aria-required="true" :aria-invalid="!!errors.guestEmail" :aria-describedby="errors.guestEmail ? 'email-error' : undefined" />
     <div id="email-error" class="field-feedback"><span v-if="errors.guestEmail" role="alert">{{ errors.guestEmail }}</span></div>
-    <Button class="justify-self-start" type="submit">Проверить данные</Button>
+    <Button class="justify-self-start" type="submit">Перейти к подтверждению</Button>
   </form>
 </template>

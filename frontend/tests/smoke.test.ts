@@ -5,7 +5,7 @@ test('собранный сервер открывает публичные ст
   const { address, close } = await startServer()
   const signal = AbortSignal.timeout(4000)
   try {
-    for (const path of ['/', '/book', '/manage', '/b%6Fok']) {
+    for (const path of ['/', '/book', '/manage', '/b%6Fok', '/book/m', '/b%6Fok/a%2Fb/confirm']) {
       const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
       expect(response.status, path).toBe(200)
       expect(response.headers.get('content-type')).toContain('text/html')
@@ -19,7 +19,7 @@ test('собранный сервер открывает публичные ст
     expect(script.status).toBe(200)
     expect(script.headers.get('content-type')).toContain('javascript')
 
-    for (const path of ['/unknown', '/manage/unknown', '/missing.svg', '/assets', '/assets/', '/index']) {
+    for (const path of ['/unknown', '/book/m/other', '/book/m/confirm/x', '/manage/unknown', '/missing.svg', '/assets', '/assets/', '/index']) {
       const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
       expect(response.status, path).toBe(404)
     }

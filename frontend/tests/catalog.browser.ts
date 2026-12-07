@@ -17,8 +17,8 @@ test('перенаправление на пустой JSON-каталог по�
     headers: { location: '/api/meeting-types?redirected' },
   }))
   await page.goto('/book')
-  const result = page.getByText('Пока нет типов встреч').or(page.getByRole('alert'))
-  assert.equal(await result.innerText(), 'Не удалось загрузить типы встреч')
+  const result = page.getByText('Пока нет форматов встреч').or(page.getByRole('alert'))
+  assert.equal(await result.innerText(), 'Не удалось загрузить форматы встреч')
 })
 
 test('гость видит оба типа встречи по прямой ссылке и свежие данные после обновления', async (context) => {

@@ -21,7 +21,7 @@ test('Tab последовательно выделяет ссылки и кно
   for (const [path, labels] of [
     ['/', ['Записаться', 'Управление']],
     ['/book', ['На главную']],
-    ['/manage', ['На главную', 'Типы встреч', 'Создать тип']],
+    ['/manage', ['На главную', 'Форматы встреч', 'Создать формат']],
   ] as const) {
     await page.goto(path)
     for (const label of labels) {
@@ -60,14 +60,14 @@ test('Tab последовательно выделяет ссылки и кно
   }
 })
 
-test('после закрытия формы фокус возвращается на «Создать тип»', async (context) => {
+test('после закрытия формы фокус возвращается на «Создать формат»', async (context) => {
   const server = await startServer()
   context.after(server.close)
   const browser = await chromium.launch()
   context.after(() => browser.close())
   const page = await browser.newPage({ baseURL: server.address })
   await page.goto('/manage')
-  const opener = page.getByRole('button', { name: 'Создать тип', exact: true })
+  const opener = page.getByRole('button', { name: 'Создать формат', exact: true })
   const dialog = page.getByRole('dialog')
   for (const action of ['Escape', 'Отмена', 'Сохранить']) {
     await opener.click()
@@ -98,20 +98,21 @@ test('выбранный раздел управления выделен до �
     await Promise.all(buttons.flatMap(el => el.getAnimations().map(animation => animation.finished)))
     return buttons.map(el => {
       const style = getComputedStyle(el)
-      return [style.backgroundColor, style.borderBottomColor, style.borderBottomWidth, style.boxShadow, style.borderRadius]
+      return [style.backgroundColor, style.borderBottomColor, style.borderBottomWidth, style.boxShadow]
     })
   })
   await group.waitFor()
   const active = group.getByRole('tab', { selected: true })
-  assert.equal(await active.innerText(), 'Типы встреч')
+  assert.equal(await active.innerText(), 'Форматы встреч')
   const [selected, idle] = await colors()
   const transparent = 'rgba(0, 0, 0, 0)'
-  assert.deepEqual(idle, [transparent, transparent, '2px', 'none', '0px'])
+  assert.deepEqual(idle, [transparent, transparent, '2px', 'none'])
   assert.notEqual(selected[1], transparent)
-  assert.deepEqual(selected, [transparent, selected[1], '2px', 'none', '0px'])
+  assert.deepEqual(selected, [transparent, selected[1], '2px', 'none'])
   await active.press('ArrowRight')
   await page.getByRole('tabpanel', { name: 'Предстоящие встречи' }).waitFor()
   assert.equal(await active.innerText(), 'Предстоящие встречи')
   assert.ok(await active.evaluate(el => el === document.activeElement))
+  assert.ok(await active.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) > 0))
   assert.deepEqual(await colors(), [idle, selected])
 })

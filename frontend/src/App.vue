@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { ArrowLeft, CalendarDays, SlidersHorizontal } from '@lucide/vue'
+import { computed, ref, watch, watchEffect } from 'vue'
+import { usePageNavigation, type SubmissionState } from './lib/pageNavigation'
+import { Toaster } from './components/ui/sonner'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
 import MeetingCatalog from './components/MeetingCatalog.vue'
 import MeetingManagement from './components/MeetingManagement.vue'
-import { matchSectionPath, sectionPaths } from './sectionPaths'
+import { sectionPaths, timePath } from './sectionPaths'
 
 const sections = [
   {
     path: sectionPaths.catalog,
-    title: 'Запись на встречу',
-    sectionTitle: 'Каталог типов встреч',
-    description: 'Выберите тип встречи и забронируйте удобное время.',
+    title: 'Забронировать встречу',
+    sectionTitle: 'Забронировать встречу',
+    description: 'Выберите формат встречи и удобное время',
     action: 'Записаться',
     variant: 'default',
     icon: CalendarDays,
@@ -20,16 +23,28 @@ const sections = [
     path: sectionPaths.management,
     title: 'Управление встречами',
     sectionTitle: 'Управление встречами',
-    description: 'Создавайте типы встреч и просматривайте предстоящие записи.',
+    description: 'Настройте форматы встреч и посмотрите, кто записался.',
     action: 'Управление',
     variant: 'outline',
     icon: SlidersHorizontal,
   },
 ] as const
 
-const currentPath = matchSectionPath(window.location.pathname)
-const currentSection = sections.find(section => section.path === currentPath)
-document.title = currentSection ? `${currentSection.sectionTitle} — By Appointment Only` : 'By Appointment Only'
+const submission = ref<SubmissionState>('idle')
+const { route, navigate, follow } = usePageNavigation(submission)
+const currentSection = computed(() => sections.find(section => section.path === route.value?.root))
+const title = computed(() => route.value?.confirm ? 'Подтверждение бронирования'
+  : route.value?.id ? 'Выберите дату и время' : currentSection.value?.sectionTitle)
+const heading = ref<HTMLElement>()
+const back = computed(() => route.value?.confirm && route.value.id && submission.value !== 'unknown'
+  ? { href: timePath(route.value.id), text: 'К дате и времени' }
+  : route.value?.id ? { href: '/book', text: 'К форматам встреч' } : { href: '/', text: 'На главную' })
+
+watch(route, () => {
+  heading.value?.focus({ preventScroll: true })
+  window.scrollTo(0, 0)
+}, { flush: 'post' })
+watchEffect(() => { document.title = title.value ? `${title.value} — By Appointment Only` : 'By Appointment Only' })
 </script>
 
 <template>
@@ -42,15 +57,16 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
     </header>
 
     <main v-if="currentSection" class="page-container flex-1 py-5 sm:py-8">
-      <Button as="a" href="/" variant="ghost" class="-ml-2.5 mb-4 text-muted-foreground">
-        <ArrowLeft aria-hidden="true" /> На главную
+      <Button as="a" :href="back.href" variant="ghost" class="-ml-2.5 mb-4 text-muted-foreground" :aria-disabled="submission === 'pending'" @click="follow($event, back.href)">
+        <ArrowLeft aria-hidden="true" /> {{ back.text }}
       </Button>
-      <h1 class="flex items-center gap-3 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h1 ref="heading" tabindex="-1" class="flex items-center gap-3 font-serif text-3xl font-semibold tracking-tight outline-none sm:text-4xl">
         <component :is="currentSection.icon" class="size-6 shrink-0 text-primary sm:size-8" aria-hidden="true" />
-        <span>{{ currentSection.sectionTitle }}</span>
+        <span>{{ title }}</span>
       </h1>
-      <p class="mt-2 text-muted-foreground">{{ currentSection.description }}</p>
-      <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />
+      <p v-if="!route?.id" class="mt-2 text-muted-foreground">{{ currentSection.description }}</p>
+      <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" :id="route?.id" :confirming="route?.confirm"
+        @navigate="navigate" @submission="submission = $event" />
       <MeetingManagement v-else />
     </main>
     <main v-else class="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-6 py-12 md:py-16">
@@ -67,7 +83,7 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
           <component :is="section.icon" class="mb-5 size-6 text-primary" aria-hidden="true" />
           <h2 class="text-xl font-semibold">{{ section.title }}</h2>
           <p class="mt-2 mb-6 text-base leading-relaxed text-muted-foreground">{{ section.description }}</p>
-          <Button as="a" :href="section.path" :variant="section.variant" size="lg" class="mt-auto">
+          <Button as="a" :href="section.path" :variant="section.variant" size="lg" class="mt-auto" @click="follow($event, section.path)">
             {{ section.action }}
           </Button>
         </Card>
@@ -77,5 +93,6 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
     <footer class="border-t px-6 py-5 text-center font-serif text-sm italic text-muted-foreground">
       Exclusively by appointment.
     </footer>
+    <Toaster position="top-right" theme="light" :duration="4500" />
   </div>
 </template>
