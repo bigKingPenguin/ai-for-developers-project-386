@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { Button } from './ui/button'
 import MeetingAvailability from './MeetingAvailability.vue'
 import { listMeetingTypes, type MeetingType } from '../api/generated'
-import { isJson, usableMeetingType } from '../meetingType'
+import { usableMeetingType } from '../meetingType'
+import { useList } from '../lib/useList'
 
 defineProps<{ owner?: boolean }>()
 
-type CatalogState = { status: 'loading' } | { status: 'error' } | { status: 'ready', types: MeetingType[] }
-const state = ref<CatalogState>({ status: 'loading' })
+const { state, load } = useList<MeetingType>(listMeetingTypes, usableMeetingType)
 const selectedType = ref<MeetingType>()
 const typeMissing = ref(false)
 
@@ -23,21 +23,6 @@ function returnToCatalog(missing = false) {
   return load()
 }
 
-async function load() {
-  state.value = { status: 'loading' }
-  try {
-    const { response, data } = await listMeetingTypes({ throwOnError: true, redirect: 'error' })
-    if (response.status === 200 && isJson(response) && Array.isArray(data) && data.every(usableMeetingType)) {
-      state.value = { status: 'ready', types: data }
-      return
-    }
-  } catch {
-    // Сеть и декодирование не дали достоверного каталога.
-  }
-  state.value = { status: 'error' }
-}
-
-onMounted(load)
 </script>
 
 <template>
@@ -49,9 +34,9 @@ onMounted(load)
       <p role="alert">Не удалось загрузить типы встреч</p>
       <Button class="mt-3" variant="outline" @click="load">Попробовать снова</Button>
     </div>
-    <p v-else-if="!state.types.length" role="status">{{ owner ? 'Вы ещё не создали ни одного типа встречи' : 'Пока нет типов встреч' }}</p>
+    <p v-else-if="!state.items.length" role="status">{{ owner ? 'Вы ещё не создали ни одного типа встречи' : 'Пока нет типов встреч' }}</p>
     <ul v-else class="grid gap-4 text-left">
-      <li v-for="type in state.types" :key="type.id" class="rounded-xl border bg-card p-5">
+      <li v-for="type in state.items" :key="type.id" class="rounded-xl border bg-card p-5">
         <h2 class="text-xl font-semibold whitespace-pre-wrap wrap-anywhere">{{ type.title }}</h2>
         <p class="my-2 whitespace-pre-wrap wrap-anywhere">{{ type.description }}</p>
         <p class="text-sm text-muted-foreground">{{ type.durationMinutes }} минут</p>
