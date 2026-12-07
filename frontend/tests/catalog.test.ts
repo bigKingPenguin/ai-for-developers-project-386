@@ -28,11 +28,17 @@ const days = Array.from({ length: 14 }, (_, i) => ({
   slots: i < 2 ? [{ start: '11:00', end: '11:30' }] : [],
 }))
 
+function withSlots(...slots: unknown[]) {
+  return success({ days: [{ ...days[0], slots }, ...days.slice(1)] })
+}
+
+const types = [
+  { id: 'a', title: 'Консультация', description: 'Собеседование', durationMinutes: 60 },
+  { id: 'z', title: 'Консультация', description: 'Резюме', durationMinutes: 30 },
+]
+
 async function selectSecondType() {
-  list.mockResolvedValueOnce(success([
-    { id: 'a', title: 'Консультация', description: 'Собеседование', durationMinutes: 60 },
-    { id: 'z', title: 'Консультация', description: 'Резюме', durationMinutes: 30 },
-  ]))
+  list.mockResolvedValueOnce(success(types))
   openCatalog()
   await vi.waitFor(() => expect(text()).toContain('Резюме'))
   const second = document.querySelectorAll('li')[1]
@@ -61,13 +67,19 @@ test('гость выбирает одноимённый тип по ID, дос�
   await vi.waitFor(() => expect(button('11:00–11:30').getAttribute('aria-pressed')).toBe('false'))
 })
 
-test('всё окно занято: гость видит все даты и возвращается в каталог', async () => {
+test('всё окно занято: гость видит все даты и при возврате в каталог видит новый тип', async () => {
   availability.mockResolvedValueOnce(success({ days: days.map(day => ({ ...day, slots: [] })) }))
   await selectSecondType()
   await vi.waitFor(() => expect(text()).toContain('Нет свободного времени'))
   for (const day of days) expect(button(day.date).disabled).toBe(true)
+  list.mockResolvedValueOnce(success([
+    { id: 'new', title: 'Вводная', description: 'Знакомство', durationMinutes: 15 },
+    ...types,
+  ]))
   button('В каталог').click()
-  await vi.waitFor(() => expect(text()).toContain('Собеседование'))
+  await vi.waitFor(() => expect(text()).toContain('Знакомство'))
+  expect(text()).toContain('Собеседование')
+  expect(list).toHaveBeenCalledTimes(2)
 })
 
 test.each([
@@ -75,7 +87,15 @@ test.each([
   ['неизвестный тип при неверном статусе', { error: { code: 'meeting_type_not_found' }, response: Response.json({}, { status: 500 }) }],
   ['HTML', { data: { days }, response: new Response('ok', { headers: { 'content-type': 'text/html' } }) }],
   ['неполное окно', success({ days: [] })],
+  ['14 повторов одной даты', success({ days: Array(14).fill({ date: '2026-12-14', slots: [] }) })],
+  ['пропущен день', success({ days: [...days.slice(0, 13), { date: '2026-12-28', slots: [] }] })],
+  ['несуществующая дата', success({ days: [...days.slice(0, 13), { date: '2026-12-32', slots: [] }] })],
   ['нет интервала', success({ days: days.map(day => ({ ...day, slots: [{}] })) })],
+  ['начало не строка', withSlots({ start: ['10:00'], end: '10:30' })],
+  ['конец не строка', withSlots({ start: '10:00', end: ['10:30'] })],
+  ['длительность не соответствует типу', withSlots({ start: '10:45', end: '11:00' })],
+  ['слоты не по порядку', withSlots({ start: '11:00', end: '11:30' }, { start: '10:45', end: '11:15' })],
+  ['повтор слота', withSlots({ start: '10:00', end: '10:30' }, { start: '10:00', end: '10:30' })],
 ])('ошибка доступности (%s): гость отличает сбой от пустого окна и повторяет GET', async (_, result) => {
   availability.mockResolvedValueOnce(result).mockResolvedValueOnce(success({ days }))
   await selectSecondType()
@@ -99,6 +119,8 @@ test('при 404 meeting_type_not_found гость выбирает тип из 
   expect(text()).toContain('Выберите другой тип встречи')
   expect(text()).not.toContain('Резюме')
   expect(button('Выбрать').disabled).toBe(false)
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(availability).toHaveBeenCalledTimes(1)
 })
 
 test('гость отличает загрузку от пустого каталога', async () => {

@@ -17,9 +17,9 @@ function choose(type: MeetingType) {
   selectedType.value = type
 }
 
-function refreshAfterMissingType() {
+function returnToCatalog(missing = false) {
   selectedType.value = undefined
-  typeMissing.value = true
+  typeMissing.value = missing
   return load()
 }
 
@@ -43,7 +43,7 @@ onMounted(load)
 <template>
   <div class="mt-6 w-full">
     <p v-if="typeMissing" role="status">Этот тип встречи недоступен. Выберите другой тип встречи.</p>
-    <MeetingAvailability v-if="selectedType" :meeting-type="selectedType" @catalog="selectedType = undefined" @missing="refreshAfterMissingType" />
+    <MeetingAvailability v-if="selectedType" :meeting-type="selectedType" @catalog="returnToCatalog()" @missing="returnToCatalog(true)" />
     <p v-else-if="state.status === 'loading'" role="status">Загружаем типы встреч…</p>
     <div v-else-if="state.status === 'error'">
       <p role="alert">Не удалось загрузить типы встреч</p>

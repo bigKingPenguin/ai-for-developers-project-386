@@ -39,11 +39,24 @@ async function load() {
 }
 
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-function usableDay(day: AvailabilityDay | null) {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || !Array.isArray(day.slots)) return false
+function minutesSinceMidnight(time: unknown) {
+  if (typeof time !== 'string' || !clockTime.test(time)) return NaN
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function usableSlot(slot: Slot | null, index: number, slots: Slot[]) {
+  if (!slot) return false
+  const duration = minutesSinceMidnight(slot.end) - minutesSinceMidnight(slot.start)
+  return duration === props.meetingType.durationMinutes && (index === 0 || slot.start > slots[index - 1].start)
+}
+
+function usableDay(day: AvailabilityDay | null, index: number, days: AvailabilityDay[]) {
+  if (!day || typeof day.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || !Array.isArray(day.slots)) return false
   const date = new Date(`${day.date}T00:00:00Z`)
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day.date) &&
-    day.slots.every(slot => slot && clockTime.test(slot.start) && clockTime.test(slot.end) && slot.start < slot.end)
+    (index === 0 || date.getTime() - Date.parse(days[index - 1].date) === 86_400_000) &&
+    day.slots.every(usableSlot)
 }
 
 onMounted(load)
