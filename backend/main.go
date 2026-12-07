@@ -29,22 +29,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	spec, err := generated.GetSpec()
-	if err != nil {
-		log.Fatal(err)
-	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	validateCatalog := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
-		ErrorHandlerWithOpts: catalogValidationError,
-	})
-	generated.HandlerWithOptions(generated.NewStrictHandler(catalog{db}, nil), generated.StdHTTPServerOptions{
-		BaseRouter:  mux,
-		Middlewares: []generated.MiddlewareFunc{validateCatalog},
-	})
+	if err := registerAPI(mux, catalog{db: db, now: time.Now}); err != nil {
+		log.Fatal(err)
+	}
 	dist := os.DirFS(*dir)
 	serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
 		info, err := fs.Stat(dist, name)
@@ -72,7 +64,22 @@ func main() {
 	log.Fatal(server.Serve(listener))
 }
 
-// The generated router already matched this parameterless GET. A disagreement
+func registerAPI(mux *http.ServeMux, handler catalog) error {
+	spec, err := generated.GetSpec()
+	if err != nil {
+		return err
+	}
+	validate := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
+		ErrorHandlerWithOpts: catalogValidationError,
+	})
+	generated.HandlerWithOptions(generated.NewStrictHandler(handler, nil), generated.StdHTTPServerOptions{
+		BaseRouter:  mux,
+		Middlewares: []generated.MiddlewareFunc{validate},
+	})
+	return nil
+}
+
+// The generated router already matched this GET. A disagreement
 // with its embedded schema is an internal error, not a missing meeting type.
 func catalogValidationError(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
 	log.Printf("validate catalog request: %v", err)

@@ -4,11 +4,50 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type Availability = {
+    days: [
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay
+    ];
+};
+
+export type AvailabilityDay = {
+    date: string;
+    slots: Array<Slot>;
+};
+
+export type InternalErrorBody = {
+    code: 'internal_error';
+};
+
 export type MeetingType = {
     id: string;
     title: string;
     description: string;
     durationMinutes: 15 | 30 | 60;
+};
+
+export type MoscowTime = string;
+
+export type ServiceUnavailableBody = {
+    code: 'service_unavailable';
+};
+
+export type Slot = {
+    start: MoscowTime;
+    end: MoscowTime;
 };
 
 export type ListMeetingTypesData = {
@@ -22,15 +61,11 @@ export type ListMeetingTypesErrors = {
     /**
      * Server error
      */
-    500: {
-        code: 'internal_error';
-    };
+    500: InternalErrorBody;
     /**
      * Service unavailable.
      */
-    503: {
-        code: 'service_unavailable';
-    };
+    503: ServiceUnavailableBody;
 };
 
 export type ListMeetingTypesError = ListMeetingTypesErrors[keyof ListMeetingTypesErrors];
@@ -43,3 +78,40 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type GetMeetingTypeAvailabilityData = {
+    body?: never;
+    path: {
+        meetingTypeId: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{meetingTypeId}/availability';
+};
+
+export type GetMeetingTypeAvailabilityErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: {
+        code: 'meeting_type_not_found';
+    };
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type GetMeetingTypeAvailabilityError = GetMeetingTypeAvailabilityErrors[keyof GetMeetingTypeAvailabilityErrors];
+
+export type GetMeetingTypeAvailabilityResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Availability;
+};
+
+export type GetMeetingTypeAvailabilityResponse = GetMeetingTypeAvailabilityResponses[keyof GetMeetingTypeAvailabilityResponses];

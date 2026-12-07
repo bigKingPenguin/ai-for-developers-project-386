@@ -18,7 +18,23 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for InternalErrorBodyCode.
+const (
+	InternalError InternalErrorBodyCode = "internal_error"
+)
+
+// Valid indicates whether the value is a known member of the InternalErrorBodyCode enum.
+func (e InternalErrorBodyCode) Valid() bool {
+	switch e {
+	case InternalError:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for MeetingTypeDurationMinutes.
 const (
@@ -41,28 +57,13 @@ func (e MeetingTypeDurationMinutes) Valid() bool {
 	}
 }
 
-// Defines values for ListMeetingTypes500JSONResponseBodyCode.
+// Defines values for ServiceUnavailableBodyCode.
 const (
-	InternalError ListMeetingTypes500JSONResponseBodyCode = "internal_error"
+	ServiceUnavailable ServiceUnavailableBodyCode = "service_unavailable"
 )
 
-// Valid indicates whether the value is a known member of the ListMeetingTypes500JSONResponseBodyCode enum.
-func (e ListMeetingTypes500JSONResponseBodyCode) Valid() bool {
-	switch e {
-	case InternalError:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListMeetingTypes503JSONResponseBodyCode.
-const (
-	ServiceUnavailable ListMeetingTypes503JSONResponseBodyCode = "service_unavailable"
-)
-
-// Valid indicates whether the value is a known member of the ListMeetingTypes503JSONResponseBodyCode enum.
-func (e ListMeetingTypes503JSONResponseBodyCode) Valid() bool {
+// Valid indicates whether the value is a known member of the ServiceUnavailableBodyCode enum.
+func (e ServiceUnavailableBodyCode) Valid() bool {
 	switch e {
 	case ServiceUnavailable:
 		return true
@@ -70,6 +71,40 @@ func (e ListMeetingTypes503JSONResponseBodyCode) Valid() bool {
 		return false
 	}
 }
+
+// Defines values for GetMeetingTypeAvailability404JSONResponseBodyCode.
+const (
+	MeetingTypeNotFound GetMeetingTypeAvailability404JSONResponseBodyCode = "meeting_type_not_found"
+)
+
+// Valid indicates whether the value is a known member of the GetMeetingTypeAvailability404JSONResponseBodyCode enum.
+func (e GetMeetingTypeAvailability404JSONResponseBodyCode) Valid() bool {
+	switch e {
+	case MeetingTypeNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Availability defines model for Availability.
+type Availability struct {
+	Days []AvailabilityDay `json:"days"`
+}
+
+// AvailabilityDay defines model for AvailabilityDay.
+type AvailabilityDay struct {
+	Date  openapi_types.Date `json:"date"`
+	Slots []Slot             `json:"slots"`
+}
+
+// InternalErrorBody defines model for InternalErrorBody.
+type InternalErrorBody struct {
+	Code InternalErrorBodyCode `json:"code"`
+}
+
+// InternalErrorBodyCode defines model for InternalErrorBody.Code.
+type InternalErrorBodyCode string
 
 // MeetingType defines model for MeetingType.
 type MeetingType struct {
@@ -82,17 +117,34 @@ type MeetingType struct {
 // MeetingTypeDurationMinutes defines model for MeetingType.DurationMinutes.
 type MeetingTypeDurationMinutes float32
 
-// ListMeetingTypes500JSONResponseBodyCode defines model for ListMeetingTypes500JSONResponseBody.Code.
-type ListMeetingTypes500JSONResponseBodyCode string
+// MoscowTime defines model for MoscowTime.
+type MoscowTime = string
 
-// ListMeetingTypes503JSONResponseBodyCode defines model for ListMeetingTypes503JSONResponseBody.Code.
-type ListMeetingTypes503JSONResponseBodyCode string
+// ServiceUnavailableBody defines model for ServiceUnavailableBody.
+type ServiceUnavailableBody struct {
+	Code ServiceUnavailableBodyCode `json:"code"`
+}
+
+// ServiceUnavailableBodyCode defines model for ServiceUnavailableBody.Code.
+type ServiceUnavailableBodyCode string
+
+// Slot defines model for Slot.
+type Slot struct {
+	End   MoscowTime `json:"end"`
+	Start MoscowTime `json:"start"`
+}
+
+// GetMeetingTypeAvailability404JSONResponseBodyCode defines model for GetMeetingTypeAvailability404JSONResponseBody.Code.
+type GetMeetingTypeAvailability404JSONResponseBodyCode string
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
+
+	// (GET /api/meeting-types/{meetingTypeId}/availability)
+	GetMeetingTypeAvailability(w http.ResponseWriter, r *http.Request, meetingTypeId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -109,6 +161,32 @@ func (siw *ServerInterfaceWrapper) ListMeetingTypes(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMeetingTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMeetingTypeAvailability operation middleware
+func (siw *ServerInterfaceWrapper) GetMeetingTypeAvailability(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "meetingTypeId" -------------
+	var meetingTypeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "meetingTypeId", r.PathValue("meetingTypeId"), &meetingTypeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "meetingTypeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMeetingTypeAvailability(w, r, meetingTypeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -239,6 +317,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types/{meetingTypeId}/availability", wrapper.GetMeetingTypeAvailability)
 
 	return m
 }
@@ -264,9 +343,7 @@ func (response ListMeetingTypes200JSONResponse) VisitListMeetingTypesResponse(w 
 	return err
 }
 
-type ListMeetingTypes500JSONResponse struct {
-	Code ListMeetingTypes500JSONResponseBodyCode `json:"code"`
-}
+type ListMeetingTypes500JSONResponse InternalErrorBody
 
 func (response ListMeetingTypes500JSONResponse) VisitListMeetingTypesResponse(w http.ResponseWriter) error {
 
@@ -280,11 +357,75 @@ func (response ListMeetingTypes500JSONResponse) VisitListMeetingTypesResponse(w 
 	return err
 }
 
-type ListMeetingTypes503JSONResponse struct {
-	Code ListMeetingTypes503JSONResponseBodyCode `json:"code"`
-}
+type ListMeetingTypes503JSONResponse ServiceUnavailableBody
 
 func (response ListMeetingTypes503JSONResponse) VisitListMeetingTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeetingTypeAvailabilityRequestObject struct {
+	MeetingTypeId string `json:"meetingTypeId"`
+}
+
+type GetMeetingTypeAvailabilityResponseObject interface {
+	VisitGetMeetingTypeAvailabilityResponse(w http.ResponseWriter) error
+}
+
+type GetMeetingTypeAvailability200JSONResponse Availability
+
+func (response GetMeetingTypeAvailability200JSONResponse) VisitGetMeetingTypeAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeetingTypeAvailability404JSONResponse struct {
+	Code GetMeetingTypeAvailability404JSONResponseBodyCode `json:"code"`
+}
+
+func (response GetMeetingTypeAvailability404JSONResponse) VisitGetMeetingTypeAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeetingTypeAvailability500JSONResponse InternalErrorBody
+
+func (response GetMeetingTypeAvailability500JSONResponse) VisitGetMeetingTypeAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeetingTypeAvailability503JSONResponse ServiceUnavailableBody
+
+func (response GetMeetingTypeAvailability503JSONResponse) VisitGetMeetingTypeAvailabilityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -301,6 +442,9 @@ type StrictServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(ctx context.Context, request ListMeetingTypesRequestObject) (ListMeetingTypesResponseObject, error)
+
+	// (GET /api/meeting-types/{meetingTypeId}/availability)
+	GetMeetingTypeAvailability(ctx context.Context, request GetMeetingTypeAvailabilityRequestObject) (GetMeetingTypeAvailabilityResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -369,18 +513,49 @@ func (sh *strictHandler) ListMeetingTypes(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetMeetingTypeAvailability operation middleware
+func (sh *strictHandler) GetMeetingTypeAvailability(w http.ResponseWriter, r *http.Request, meetingTypeId string) {
+	var request GetMeetingTypeAvailabilityRequestObject
+
+	request.MeetingTypeId = meetingTypeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMeetingTypeAvailability(ctx, request.(GetMeetingTypeAvailabilityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMeetingTypeAvailability")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeetingTypeAvailabilityResponseObject); ok {
+		if err := validResponse.VisitGetMeetingTypeAvailabilityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"rFLNbts8EHwVYb/vqFpKjfSgW3srkKCH5hYUAU1N7A2kJbtcGTACvXtBqqllJD0UyIl/O7PDmX0mH8YY",
-	"BGKJumdK/oDRle0tYCz7u1NEPkYNEWqM8tgjeeVoHCQfrRRRMmXZ01xTP6nLj7csky0QyDRSd391XW/b",
-	"+lP7o35ByTTuoBnFfS4cWW4geztQd1W/pja2AW80nWtS/JxY0VN3n7leausLua/FnaWE3RO80ZzJWB5D",
-	"abP0oy+n6nOMgcVGiFXfZDhRTUdoKiZQu2k3bRYYIsRFpo625aqm6OxQPGhc5GZcjP2Qe5bbPSwv2d+i",
-	"62tPHd1wslUEifL3UgySFtDHts2LD2KQgncxDuwLQ/OUgpzzzDs2jAX4v+KROvqvOSff/I69WWc+/3HF",
-	"qbrTYspF7nR3QJU9R7Lq4FKVJu+BHv0mo6//UeHlhPnQYzU2xGJQccMDVIOuMvtL/gX/drKXn/gOPUKr",
-	"hbbI3r6j7AQ9ssfDJO7oeHC7Ae+snT2qFfsm183z/GsA",
+	"7FVBb9s6DP4rBl8P7wFO7DTtA+bL0GLDEKDFDu1OQRaoNpOosChPorsFmf/7IKlrnNhtE3THnWzLJL+P",
+	"5EdqA7lWlSYktpBtwOYrVMK/XjwIWYo7WUpeu+/K6AoNS/R/C7H2T8mo/MuJwQVk8E+yDZg8RkvaoT6I",
+	"NTQxKPFjElxHZzEoSa0vXlcIGQhjnG0Tg8FvtTRYQDYNwLMnI313jzm7iPsgPZQZ3XOhjRIMWTh4imTZ",
+	"SFq6SLbUfHhyN6X2+K+w9lAhch/7CTEaEuVHY7S51EUP/1wXnj9SrVxM+egyR+cDs04mexy8fx/2NSJL",
+	"Wt76807V0OZGViw1uc9OsYraCPfzWlLNaFsER+fxOI3/T7eQVKs7NM5LFs5QSbpCWvIKslFPH1hyiT2g",
+	"e3nJAn7bxjt0u+R6s9c2199vpQrJC3ZVhQy+/vs+m6aj2TQdvJv9PJ2mg/Hsv2yaDs7D0UmfdG7QPMgc",
+	"v5AIaizxsF7a4Devt45vaKiXZAcTqXhNy61auDlgYfgYlz1+wT/2wF2azlrSQvsGh07D5Tq6qCotiRUS",
+	"R5+pXEMMD2islx+kw3SYOmq6QhKVhAzG/ih2jVv5NBNRyUQFSQ8cpj9dos/E1cMrYlJABlfSckv8Fhx/",
+	"W2mywek0TUOziJG8v6iqUuY+QnJvw0iEShy8L1qAPWuj2ZVwBrcrjFxR0XK0EjaydZ4jFlgMnff5kQxf",
+	"ItZdQT10nMDRRGHleALjP0bgmeF5hoXMMWqNy9DZNXFP+5ON2pZ8UjSJ2LvZerXxCdvS2LkMndiMUMho",
+	"LGTTDUjHyQkQYiChEDLYgYT2XLCpMW5V5MUl2MzeKMlDr+XjpXeWnh3F5OUF+Fivuct/TprnC13vrI3j",
+	"dmB/MjaINxdEmqOFpCLibY5YRAatrk2Of2erZ7aa5tcA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
