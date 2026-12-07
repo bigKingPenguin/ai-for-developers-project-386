@@ -21,7 +21,7 @@ test('Tab последовательно выделяет ссылки и кно
   for (const [path, labels] of [
     ['/', ['Записаться', 'Управление']],
     ['/book', ['На главную']],
-    ['/manage', ['Типы встреч', 'Создать тип', 'На главную']],
+    ['/manage', ['На главную', 'Типы встреч', 'Создать тип']],
   ] as const) {
     await page.goto(path)
     for (const label of labels) {
@@ -96,13 +96,19 @@ test('выбранный раздел управления выделен до �
   const group = page.getByRole('tablist', { name: 'Раздел управления' })
   const colors = async () => group.getByRole('tab').evaluateAll(async buttons => {
     await Promise.all(buttons.flatMap(el => el.getAnimations().map(animation => animation.finished)))
-    return buttons.map(el => getComputedStyle(el).backgroundColor)
+    return buttons.map(el => {
+      const style = getComputedStyle(el)
+      return [style.backgroundColor, style.borderBottomColor, style.borderBottomWidth, style.boxShadow, style.borderRadius]
+    })
   })
   await group.waitFor()
   const active = group.getByRole('tab', { selected: true })
   assert.equal(await active.innerText(), 'Типы встреч')
   const [selected, idle] = await colors()
-  assert.notEqual(selected, idle)
+  const transparent = 'rgba(0, 0, 0, 0)'
+  assert.deepEqual(idle, [transparent, transparent, '2px', 'none', '0px'])
+  assert.notEqual(selected[1], transparent)
+  assert.deepEqual(selected, [transparent, selected[1], '2px', 'none', '0px'])
   await active.press('ArrowRight')
   await page.getByRole('tabpanel', { name: 'Предстоящие встречи' }).waitFor()
   assert.equal(await active.innerText(), 'Предстоящие встречи')

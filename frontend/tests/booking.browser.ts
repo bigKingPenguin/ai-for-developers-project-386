@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { chromium } from 'playwright-core'
+import { chromium, type Locator } from 'playwright-core'
 import { startServer } from './testServer.ts'
+
+async function checkValidationLayout(form: Locator, submit: Locator, fields: number) {
+  await submit.scrollIntoViewIfNeeded()
+  const bounds = () => form.evaluate(async root => {
+    const controls = [root, ...root.querySelectorAll('input:not([type=hidden]), textarea, button')]
+    await Promise.all(controls.flatMap(el => el.getAnimations().map(animation => animation.finished)))
+    return controls.map(el => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return [x, y, width, height]
+    })
+  })
+  const feedback = form.locator('.field-feedback')
+  assert.equal(await feedback.count(), fields)
+  const before = await bounds()
+  await submit.click()
+  await form.getByRole('alert').first().waitFor()
+  assert.equal(await form.getByRole('alert').count(), 2)
+  const after = await bounds()
+  assert.equal(after.length, before.length)
+  after.forEach((rect, i) => rect.forEach((value, j) => {
+    assert.ok(Math.abs(value - before[i][j]) <= 1, `Элемент ${i}: ${before[i]} → ${rect}`)
+  }))
+  const labelSize = await form.locator('label').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+  assert.ok(await feedback.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)) < labelSize)
+}
 
 async function bookingJourney(context: TestContext, viewport: { width: number, height: number }) {
   const server = await startServer()
@@ -24,7 +49,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   const form = page.getByRole('dialog')
   const save = form.getByRole('button', { name: 'Сохранить' })
   const cancel = form.getByRole('button', { name: 'Отмена' })
-  await save.click()
+  await checkValidationLayout(form, save, 3)
   const field = form.getByLabel('Название')
   assert.equal(await field.getAttribute('aria-invalid'), 'true')
   assert.equal(await field.evaluate(async el => {
@@ -43,6 +68,8 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   const options = page.getByRole('option')
   await options.first().waitFor()
   assert.deepEqual(await options.allInnerTexts(), ['15 минут', '30 минут', '60 минут'])
+  assert.equal(await page.getByRole('listbox').evaluate(el => getComputedStyle(el).padding), '4px')
+  assert.deepEqual(await options.evaluateAll(items => items.map(el => getComputedStyle(el).padding)), Array(3).fill('8px 12px'))
   const hour = page.getByRole('option', { name: '60 минут' })
   if (viewport.width < 600) await hour.tap()
   else await hour.press('Enter')
@@ -63,6 +90,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await day.click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await page.getByRole('button', { name: '10:00–11:00', exact: true }).click()
+  await checkValidationLayout(page.locator('form'), page.getByRole('button', { name: 'Проверить данные' }), 2)
   await page.getByLabel('Имя', { exact: true }).fill(name)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Проверить данные' }).click()

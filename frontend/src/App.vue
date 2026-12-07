@@ -35,20 +35,23 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
 <template>
   <div class="flex min-h-dvh flex-col">
     <header class="border-b">
-      <div class="mx-auto flex max-w-5xl items-center gap-3 px-6 py-4">
+      <div class="page-container flex items-center gap-3 py-4">
         <img src="/bao-dial.svg" width="32" height="32" alt="" />
         <span class="font-serif text-lg font-semibold">By Appointment Only</span>
       </div>
     </header>
 
-    <main v-if="currentSection" class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-4 py-8 text-center sm:px-6 sm:py-12">
-      <component :is="currentSection.icon" class="mb-5 size-8 text-primary" aria-hidden="true" />
-      <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ currentSection.sectionTitle }}</h1>
-      <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />
-      <MeetingManagement v-else />
-      <Button as="a" href="/" variant="outline" size="lg" class="mt-8">
+    <main v-if="currentSection" class="page-container flex-1 py-5 sm:py-8">
+      <Button as="a" href="/" variant="ghost" class="-ml-2.5 mb-4 text-muted-foreground">
         <ArrowLeft aria-hidden="true" /> На главную
       </Button>
+      <h1 class="flex items-center gap-3 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+        <component :is="currentSection.icon" class="size-6 shrink-0 text-primary sm:size-8" aria-hidden="true" />
+        <span>{{ currentSection.sectionTitle }}</span>
+      </h1>
+      <p class="mt-2 text-muted-foreground">{{ currentSection.description }}</p>
+      <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />
+      <MeetingManagement v-else />
     </main>
     <main v-else class="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-6 py-12 md:py-16">
       <div class="text-center">

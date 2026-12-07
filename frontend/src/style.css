@@ -126,3 +126,15 @@
     @apply font-sans;
     }
 }
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
+  }
+  .list-state {
+    @apply flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border bg-card px-5 py-8 text-center;
+  }
+  .field-feedback {
+    @apply min-h-4 text-xs leading-4 text-destructive wrap-anywhere;
+  }
+}

@@ -21,13 +21,16 @@ function usableUpcoming(item: UpcomingAppointment | null) {
 </script>
 
 <template>
-  <section class="mt-6">
-    <p v-if="state.status === 'loading'" role="status">Загружаем предстоящие встречи…</p>
-    <div v-else-if="state.status === 'error'">
+  <section>
+    <p v-if="state.status === 'loading'" class="list-state text-muted-foreground" role="status">Загружаем предстоящие встречи…</p>
+    <div v-else-if="state.status === 'error'" class="list-state">
       <p role="alert">Не удалось загрузить предстоящие встречи</p>
       <Button class="mt-3" variant="outline" @click="load">Попробовать снова</Button>
     </div>
-    <p v-else-if="!state.items.length" role="status">Предстоящих встреч нет</p>
+    <div v-else-if="!state.items.length" class="list-state" role="status">
+      <p class="text-base font-semibold">Предстоящих встреч нет</p>
+      <p class="text-sm text-muted-foreground">Здесь появятся встречи, на которые запишутся гости.</p>
+    </div>
     <template v-else>
       <p class="mb-4">Часовой пояс: МСК (UTC+3)</p>
       <ol class="grid gap-4 text-left">

@@ -118,7 +118,7 @@ onMounted(load)
     <p>{{ displayedType.durationMinutes }} минут</p>
     <p class="my-4">Часовой пояс: МСК (UTC+3)</p>
     <p v-if="notice && step === 'choose'" role="alert">{{ notice }}</p>
-    <div v-if="step !== 'choose'" class="grid justify-items-center gap-3 wrap-anywhere">
+    <div v-if="step !== 'choose'" class="grid justify-items-start gap-3 wrap-anywhere">
       <p v-if="step === 'unknown'" role="alert">Не удалось подтвердить результат бронирования. Возможно, запись уже создана. Обратитесь к владельцу календаря, чтобы уточнить результат.</p>
       <p>{{ summary.date }}, {{ summary.start }}–{{ summary.end }}</p>
       <p class="whitespace-pre-wrap">Имя: {{ summary.guestName }}</p>
@@ -137,14 +137,14 @@ onMounted(load)
     <template v-else>
       <p v-if="state.days.every(day => !day.slots.length)" role="status">Нет свободного времени для этого типа встречи. Выберите другой тип в каталоге.</p>
       <h3 v-else class="font-semibold">Выберите дату</h3>
-      <div class="my-3 flex flex-wrap justify-center gap-2">
+      <div class="my-3 flex flex-wrap gap-2">
         <Button v-for="day in state.days" :key="day.date" :disabled="day.slots.length === 0"
           :aria-pressed="selectedDay?.date === day.date" :variant="selectedDay?.date === day.date ? 'default' : 'outline'"
           @click="chooseDate(day)">{{ day.date }}</Button>
       </div>
       <template v-if="selectedDay">
         <h3 class="font-semibold">Выберите время</h3>
-        <div class="my-3 flex flex-wrap justify-center gap-2">
+        <div class="my-3 flex flex-wrap gap-2">
           <Button v-for="slot in selectedDay.slots" :key="slot.start" :aria-pressed="selectedSlot?.start === slot.start"
             :variant="selectedSlot?.start === slot.start ? 'default' : 'outline'"
             @click="selectedSlot = slot">{{ slot.start }}–{{ slot.end }}</Button>

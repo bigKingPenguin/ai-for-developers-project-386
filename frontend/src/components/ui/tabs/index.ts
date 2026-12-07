@@ -7,12 +7,12 @@ export { default as TabsList } from './TabsList.vue'
 export { default as TabsTrigger } from './TabsTrigger.vue'
 
 export const tabsListVariants = cva(
-  'rounded-lg p-0.75 group-data-[orientation=horizontal]/tabs:h-9 data-[variant=line]:rounded-none group/tabs-list inline-flex w-fit items-center justify-center text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col',
+  'group/tabs-list inline-flex items-stretch text-muted-foreground group-data-[orientation=vertical]/tabs:flex-col',
   {
     variants: {
       variant: {
-        default: 'bg-muted',
-        line: 'gap-1 bg-transparent',
+        default: 'h-9 rounded-lg bg-muted p-0.75',
+        line: 'min-w-0 gap-1 bg-transparent',
       },
     },
     defaultVariants: {

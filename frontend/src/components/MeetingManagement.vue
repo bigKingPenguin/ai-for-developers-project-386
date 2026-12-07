@@ -8,26 +8,30 @@ import { Dialog, DialogTrigger } from './ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 
 const editing = ref(false)
+const section = ref('types')
 const revision = ref(0)
 
 function created() {
   editing.value = false
+  section.value = 'types'
   revision.value++
 }
 </script>
 
 <template>
-  <Tabs default-value="types" class="mt-6 w-full">
-    <TabsList aria-label="Раздел управления" class="mx-auto">
-      <TabsTrigger value="types">Типы встреч</TabsTrigger>
-      <TabsTrigger value="upcoming">Предстоящие встречи</TabsTrigger>
-    </TabsList>
-    <TabsContent value="types" :tabindex="-1">
+  <Tabs v-model="section" class="mt-6 w-full gap-5">
+    <div class="flex items-end justify-between gap-2 border-b">
+      <TabsList variant="line" aria-label="Раздел управления">
+        <TabsTrigger value="types">Типы встреч</TabsTrigger>
+        <TabsTrigger value="upcoming">Предстоящие встречи</TabsTrigger>
+      </TabsList>
       <Dialog v-model:open="editing">
-        <DialogTrigger as-child><Button class="mt-4">Создать тип</Button></DialogTrigger>
+        <DialogTrigger as-child><Button class="mb-1.5 h-9">Создать тип</Button></DialogTrigger>
         <CreateMeetingType v-if="editing" @close="editing = false" @created="created" />
       </Dialog>
-      <p v-if="revision" class="mt-3" role="status">Тип встречи создан</p>
+    </div>
+    <TabsContent value="types" :tabindex="-1">
+      <p v-if="revision" class="mb-3" role="status">Тип встречи создан</p>
       <MeetingCatalog :key="revision" owner />
     </TabsContent>
     <TabsContent value="upcoming"><UpcomingAppointments /></TabsContent>

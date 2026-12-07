@@ -75,24 +75,24 @@ async function submit() {
       <DialogTitle>Создать тип встречи</DialogTitle>
       <DialogDescription>Укажите сведения, которые увидит гость в каталоге.</DialogDescription>
     </DialogHeader>
-    <form class="grid gap-4" @submit.prevent="submit">
+    <form class="grid gap-2" @submit.prevent="submit">
       <div class="grid gap-2">
         <Label for="type-title">Название</Label>
         <Input id="type-title" v-model="form.title" name="title" aria-required="true" :disabled="saving"
           @multiline-paste="errors.title = hints.title.must_be_single_line"
           :aria-invalid="!!errors.title" :aria-describedby="errors.title ? 'title-error' : undefined" />
-        <span v-if="errors.title" id="title-error" role="alert">{{ errors.title }}</span>
+        <div id="title-error" class="field-feedback"><span v-if="errors.title" role="alert">{{ errors.title }}</span></div>
       </div>
       <div class="grid gap-2">
         <Label for="type-description">Описание</Label>
         <Textarea id="type-description" v-model="form.description" name="description" rows="4" aria-required="true" :disabled="saving"
           :aria-invalid="!!errors.description" :aria-describedby="errors.description ? 'description-error' : undefined" />
-        <span v-if="errors.description" id="description-error" role="alert">{{ errors.description }}</span>
+        <div id="description-error" class="field-feedback"><span v-if="errors.description" role="alert">{{ errors.description }}</span></div>
       </div>
       <div class="grid gap-2">
         <Label id="duration-label" for="duration">Длительность</Label>
         <Select v-model="form.durationMinutes" name="durationMinutes" :disabled="saving">
-          <SelectTrigger id="duration" aria-labelledby="duration-label" class="w-full px-3"
+          <SelectTrigger id="duration" aria-labelledby="duration-label" class="w-full px-[15px]"
             :aria-invalid="!!errors.durationMinutes" :aria-describedby="errors.durationMinutes ? 'duration-error' : undefined">
             <SelectValue />
           </SelectTrigger>
@@ -100,7 +100,7 @@ async function submit() {
             <SelectItem v-for="minutes in durationOptions" :key="minutes" :value="minutes">{{ minutes }} минут</SelectItem>
           </SelectContent>
         </Select>
-        <span v-if="errors.durationMinutes" id="duration-error" role="alert">{{ errors.durationMinutes }}</span>
+        <div id="duration-error" class="field-feedback"><span v-if="errors.durationMinutes" role="alert">{{ errors.durationMinutes }}</span></div>
       </div>
       <p v-if="message" role="alert">{{ message }}</p>
       <DialogFooter class="flex-row justify-end">
