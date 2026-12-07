@@ -10,7 +10,7 @@ watch(() => props.resetOn, () => {
 </script>
 
 <template>
-  <div ref="viewport" data-slot="page-content" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
+  <div ref="viewport" data-slot="page-content" class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
     <slot />
   </div>
 </template>

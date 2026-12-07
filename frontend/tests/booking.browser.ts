@@ -212,6 +212,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 800 
       await page.getByRole('button', { name: 'Продолжить' }).click()
       await page.getByRole('button', { name: 'Изменить дату и время' }).click()
       assert.equal(await day.getAttribute('data-selected'), 'true')
+      if (viewport.width === 360) {
+        await page.setViewportSize({ width: 360, height: 700 })
+        await checkScrollLayout(page, true)
+        await page.setViewportSize(viewport)
+      }
     }
   })
 }
