@@ -115,6 +115,9 @@
 }
 
 @layer base {
+  [role="alert"] {
+    @apply text-destructive;
+  }
   * {
     @apply border-border outline-ring/50;
     }

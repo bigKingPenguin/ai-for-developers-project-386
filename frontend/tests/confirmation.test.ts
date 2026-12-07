@@ -63,11 +63,21 @@ test.each(examples)('общий пример Go/Vue: $field, $input', async ({ f
   await openForm()
   fill('guestName', contacts.guestName)
   fill('guestEmail', contacts.guestEmail)
-  fill(name, input)
-  await click('Проверить данные')
+  const multilinePaste = name === 'guestName' && input.includes('\n')
+  if (multilinePaste) {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', input)
+    const event = new ClipboardEvent('paste', { clipboardData, cancelable: true })
+    field(name).dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    await nextTick()
+  } else {
+    fill(name, input)
+    await click('Проверить данные')
+  }
   if (code) {
     const el = field(name)
-    expect(el.value).toBe(input)
+    expect(el.value).toBe(multilinePaste ? contacts.guestName : input)
     expect(document.getElementById(el.getAttribute('aria-describedby')!)?.textContent).toBe(messages[code])
     expect(text()).not.toContain(confirm)
   } else {
@@ -218,6 +228,7 @@ test.each([
   ['нет id', success({ ...appointment, id: '' }, 201)],
   ['нет типа', success({ ...appointment, meetingType: null }, 201)],
   ['нет описания', success({ ...appointment, meetingType: { ...meetingType, description: '' } }, 201)],
+  ['многострочное название типа', success({ ...appointment, meetingType: { ...meetingType, title: 'А\nБ' } }, 201)],
   ['неверная длительность', success({ ...appointment, meetingType: { ...meetingType, durationMinutes: 45 } }, 201)],
   ['другой тип', success({ ...appointment, meetingType: { ...meetingType, id: 'm2' } }, 201)],
   ['другое начало', success({ ...appointment, start: '11:15' }, 201)],
@@ -228,6 +239,7 @@ test.each([
   ['HTML', { data: appointment, response: new Response('ok', { status: 201 }) }],
   ['409 без JSON', { error: { code: 'slot_unavailable' }, response: new Response('занято', { status: 409 }) }],
   ['409 с запрещённым fields', failure(409, { code: 'slot_unavailable', fields: [] })],
+  ['409 с данными записи', failure(409, { code: 'slot_unavailable', appointment: { id: 'a' } })],
   ['503', { response: Response.json({ code: 'service_unavailable' }, { status: 503 }) }],
   ['неверная пара', { error: { code: 'slot_unavailable' }, response: Response.json({}, { status: 500 }) }],
   ['неизвестный код', { error: { code: 'other' }, response: Response.json({}, { status: 409 }) }],

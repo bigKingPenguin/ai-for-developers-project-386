@@ -7,9 +7,10 @@ import examples from '../../contract/examples/meeting-type-text.json'
 const { list, create, upcoming } = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), upcoming: vi.fn() }))
 vi.mock('../src/api/generated', () => ({ listMeetingTypes: list, createMeetingType: create, listUpcomingAppointments: upcoming }))
 let app: ReturnType<typeof createApp>
-const text = () => document.querySelector('main')!.textContent
+const text = () => document.body.textContent
 const button = (label: string) => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === label)!
-const input = (field: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`dialog [name="${field}"]`)!
+const input = (field: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[role="dialog"] [name="${field}"]`)!
+const duration = () => document.querySelector<HTMLButtonElement>('[role="combobox"]')!
 const success = (data: unknown, status = 200) => ({ response: Response.json(data, { status }), data })
 const item = { id: 'opaque', title: 'Встреча', description: 'Первый разговор', durationMinutes: 30 }
 const appointment = {
@@ -27,7 +28,7 @@ function openManage() {
 async function openForm() {
   button('Создать тип').click()
   await nextTick()
-  expect(document.querySelector('dialog[open]')).not.toBeNull()
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull())
 }
 
 function enter(field: string, value: string) {
@@ -37,7 +38,7 @@ function enter(field: string, value: string) {
 }
 
 function submit() {
-  document.querySelector('dialog form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+  document.querySelector('[role="dialog"] form')!.dispatchEvent(new Event('submit', { cancelable: true }))
 }
 
 afterEach(() => {
@@ -50,7 +51,7 @@ async function openUpcoming() {
   openManage()
   await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного типа встречи'))
   expect(upcoming).not.toHaveBeenCalled()
-  button('Предстоящие встречи').click()
+  button('Предстоящие встречи').focus()
   await nextTick()
 }
 
@@ -58,7 +59,7 @@ test('при открытии предстоящих встреч загрузк
   let resolve!: (value: unknown) => void
   upcoming.mockReturnValue(new Promise(done => { resolve = done }))
   await openUpcoming()
-  expect(text()).toContain('Загружаем предстоящие встречи…')
+  await vi.waitFor(() => expect(text()).toContain('Загружаем предстоящие встречи…'))
   expect(text()).not.toContain('Предстоящих встреч нет')
   resolve(success([]))
   await vi.waitFor(() => expect(text()).toContain('Предстоящих встреч нет'))
@@ -75,6 +76,9 @@ test.each([
   ['нет контакта', success([{ ...appointment, guestEmail: null }])],
   ['неверная дата', success([{ ...appointment, date: '2026-02-31' }])],
   ['неверный интервал', success([{ ...appointment, end: '09:00' }])],
+  ['суббота', success([{ ...appointment, date: '2026-12-19' }])],
+  ['начало вне сетки', success([{ ...appointment, start: '10:07', end: '10:37' }])],
+  ['через обед', success([{ ...appointment, start: '13:45', end: '14:15' }])],
   ['нет статуса встречи', success([{ ...appointment, isCurrent: undefined }])],
 ])('%s: ошибка предстоящих встреч, повтор только чтения, видны контакты и «Сейчас»', async (_, result) => {
   if (result instanceof Error) upcoming.mockRejectedValueOnce(result)
@@ -107,8 +111,7 @@ test('после создания владелец видит успех; при
   await openForm()
   expect(input('title').value).toBe('')
   expect(input('description').value).toBe('')
-  expect(input('durationMinutes').value).toBe('30')
-  expect([...document.querySelectorAll('dialog option')].map(o => o.getAttribute('value'))).toEqual(['15', '30', '60'])
+  expect(duration().textContent.trim()).toBe('30 минут')
   enter('title', item.title)
   enter('description', item.description)
   submit()
@@ -119,7 +122,7 @@ test('после создания владелец видит успех; при
   resolve(success(item, 201))
   await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить типы встреч'))
   expect(text()).toContain('Тип встречи создан')
-  expect(document.querySelector('dialog[open]')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
   button('Попробовать снова').click()
   await vi.waitFor(() => expect(text()).toContain(item.description))
   expect(text()).toContain('30 минут')
@@ -127,7 +130,7 @@ test('после создания владелец видит успех; при
   expect(create).toHaveBeenCalledTimes(1)
   expect(list).toHaveBeenCalledTimes(3)
   await openForm()
-  expect([input('title').value, input('description').value, input('durationMinutes').value]).toEqual(['', '', '30'])
+  expect([input('title').value, input('description').value, duration().textContent.trim()]).toEqual(['', '', '30 минут'])
 })
 
 test.each(examples)('$name: форма и API используют общие примеры текста', async e => {
@@ -139,12 +142,21 @@ test.each(examples)('$name: форма и API используют общие п
   enter('description', item.description)
   const normalized = e.text.repeat(e.repeat ?? 1)
   const raw = (e.prefix ?? '') + normalized + (e.suffix ?? '')
-  enter(e.field, raw)
-  submit()
+  const multilinePaste = e.field === 'title' && raw.includes('\n')
+  if (multilinePaste) {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', raw)
+    const paste = new ClipboardEvent('paste', { clipboardData, cancelable: true })
+    input(e.field).dispatchEvent(paste)
+    expect(paste.defaultPrevented).toBe(true)
+  } else {
+    enter(e.field, raw)
+    submit()
+  }
   await nextTick()
   if (e.error) {
     expect(create).not.toHaveBeenCalled()
-    expect(input(e.field).value).toBe(raw)
+    expect(input(e.field).value).toBe(multilinePaste ? item.title : raw)
     expect(input(e.field).getAttribute('aria-invalid')).toBe('true')
     const hint = document.getElementById(input(e.field).getAttribute('aria-describedby')!)!.textContent
     if (e.error === 'too_long') expect(hint).toContain(e.field === 'title' ? '100' : '500')
@@ -173,6 +185,8 @@ test.each([
   ['ответ с другим описанием', success({ ...item, description: 'Другие сведения' }, 201), unavailable],
   ['ответ с другой длительностью', success({ ...item, durationMinutes: 60 }, 201), unavailable],
   ['неизвестное поле', refused(422, { code: 'validation_failed', fields: [{ field: 'end', code: 'required' }] }), unavailable],
+  ['массив вместо поля', refused(422, { code: 'validation_failed', fields: [{ field: ['title'], code: 'too_long' }] }), unavailable],
+  ['массив вместо причины', refused(422, { code: 'validation_failed', fields: [{ field: 'title', code: ['too_long'] }] }), unavailable],
   ['причина другого поля', refused(422, { code: 'validation_failed', fields: [{ field: 'description', code: 'unsupported_duration' }] }), unavailable],
 ])('%s: остаются ввод и сообщение формы, POST не повторяется', async (_, result, expected) => {
   list.mockResolvedValue(success([]))
@@ -186,7 +200,7 @@ test.each([
   await vi.waitFor(() => expect(text()).toContain(expected))
   expect(input('title').value).toBe(item.title)
   expect(input('description').value).toBe(item.description)
-  expect(document.querySelector('dialog [aria-invalid=true]')).toBeNull()
+  expect(document.querySelector('[role="dialog"] [aria-invalid=true]')).toBeNull()
   expect(create).toHaveBeenCalledTimes(1)
   expect(list).toHaveBeenCalledTimes(1)
 })
@@ -200,11 +214,11 @@ test('422 от SDK показывает ошибку только у нужно�
   enter('title', item.title)
   enter('description', item.description)
   submit()
-  await vi.waitFor(() => expect(input('durationMinutes').getAttribute('aria-invalid')).toBe('true'))
-  expect(document.querySelectorAll('dialog [aria-invalid=true]')).toHaveLength(1)
+  await vi.waitFor(() => expect(duration().getAttribute('aria-invalid')).toBe('true'))
+  expect(document.querySelectorAll('[role="dialog"] [aria-invalid=true]')).toHaveLength(1)
   expect(input('title').value).toBe(item.title)
-  input('durationMinutes').value = '60'
-  input('durationMinutes').dispatchEvent(new Event('change'))
+  duration().dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }))
+  await vi.waitFor(() => expect(duration().textContent.trim()).toBe('60 минут'))
   submit()
   await vi.waitFor(() => expect(text()).toContain('Тип встречи создан'))
   expect(create.mock.calls[1][0].body.durationMinutes).toBe(60)

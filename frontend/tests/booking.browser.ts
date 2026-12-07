@@ -1,28 +1,55 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { chromium } from 'playwright-core'
 import { startServer } from './testServer.ts'
 
-test('владелец видит ту же встречу и контакты, которые подтвердил гость', async (context) => {
+async function bookingJourney(context: TestContext, viewport: { width: number, height: number }) {
   const server = await startServer()
   context.after(server.close)
   const browser = await chromium.launch()
   context.after(() => browser.close())
-  const page = await browser.newPage({ baseURL: server.address, timezoneId: 'America/Los_Angeles' })
+  const page = await browser.newPage({ baseURL: server.address, timezoneId: 'America/Los_Angeles', viewport, hasTouch: viewport.width < 600 })
   page.setDefaultTimeout(5000)
   const title = 'Консультация'
   const description = 'Подготовка к собеседованию'
   const name = 'Тестовый гость'
   const email = 'guest@example.org'
 
-  await page.goto('/manage')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Управление' }).click()
+  await page.getByText('Вы ещё не создали ни одного типа встречи').waitFor()
+  const headingTop = () => page.getByRole('heading', { level: 1 }).evaluate(el => el.getBoundingClientRect().top)
+  const top = await headingTop()
   await page.getByRole('button', { name: 'Создать тип' }).click()
   const form = page.getByRole('dialog')
+  const save = form.getByRole('button', { name: 'Сохранить' })
+  const cancel = form.getByRole('button', { name: 'Отмена' })
+  await save.click()
+  const field = form.getByLabel('Название')
+  assert.equal(await field.getAttribute('aria-invalid'), 'true')
+  assert.equal(await field.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished))
+    return getComputedStyle(el).borderColor
+  }),
+    await form.getByRole('alert').first().evaluate(el => getComputedStyle(el).color))
+  const cancelBox = (await cancel.boundingBox())!
+  const saveBox = (await save.boundingBox())!
+  assert.ok(cancelBox.y === saveBox.y && cancelBox.x + cancelBox.width <= saveBox.x)
   await form.getByLabel('Название').fill(title)
   await form.getByLabel('Описание').fill(description)
-  await form.getByLabel('Длительность').selectOption('60')
-  await form.getByRole('button', { name: 'Сохранить' }).click()
+  const duration = form.getByRole('combobox', { name: 'Длительность' })
+  if (viewport.width < 600) await duration.tap()
+  else await duration.press('Enter')
+  const options = page.getByRole('option')
+  await options.first().waitFor()
+  assert.deepEqual(await options.allInnerTexts(), ['15 минут', '30 минут', '60 минут'])
+  const hour = page.getByRole('option', { name: '60 минут' })
+  if (viewport.width < 600) await hour.tap()
+  else await hour.press('Enter')
+  await save.click()
   await page.getByText('Тип встречи создан', { exact: true }).waitFor()
+  await page.getByRole('listitem').getByText(description, { exact: true }).waitFor()
+  assert.equal(await headingTop(), top)
 
   await page.goto('/book')
   const type = page.getByRole('listitem').filter({ hasText: description })
@@ -30,6 +57,7 @@ test('владелец видит ту же встречу и контакты, 
   const day = page.getByRole('button', { name: /^\d{4}-\d{2}-\d{2}$/, disabled: false }).first()
   const date = await day.innerText()
   await day.click()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await page.getByRole('button', { name: '10:00–11:00', exact: true }).click()
   await page.getByLabel('Имя', { exact: true }).fill(name)
   await page.getByLabel('Email', { exact: true }).fill(email)
@@ -42,9 +70,14 @@ test('владелец видит ту же встречу и контакты, 
   await page.getByText('Вы записаны', { exact: true }).waitFor()
 
   await page.goto('/manage')
-  await page.getByRole('button', { name: 'Предстоящие встречи' }).click()
+  await page.getByRole('tab', { name: 'Предстоящие встречи' }).click()
   const appointment = page.getByRole('listitem')
   for (const text of summary) await appointment.getByText(text, { exact: true }).waitFor()
   await page.getByText('Часовой пояс: МСК (UTC+3)', { exact: true }).waitFor()
   assert.equal(await appointment.getByText('Сейчас', { exact: true }).count(), 0)
-})
+  assert.equal(await headingTop(), top)
+}
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 800 }]) {
+  test(`путь владельца и гостя — ${viewport.width}×${viewport.height}`, context => bookingJourney(context, viewport))
+}

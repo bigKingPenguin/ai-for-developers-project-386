@@ -1,6 +1,6 @@
 import type { Appointment, AppointmentFieldError, CreateAppointmentError, CreateAppointmentInput, Slot } from '../api/generated'
 import { contactMessage, type ContactErrors } from './guestContacts'
-import { usableMeetingType } from '../meetingType'
+import { isCodeOnly, usableMeetingType } from '../meetingType'
 
 export function usableAppointment(data: Appointment | undefined, body: CreateAppointmentInput, slot: Slot, duration: number): data is Appointment {
   return !!data && typeof data.id === 'string' && data.id.length > 0 && usableMeetingType(data.meetingType) &&
@@ -39,7 +39,7 @@ function validationRecovery(fields: AppointmentFieldError[]): Recovery | undefin
 }
 
 export function appointmentRecovery(status: number, error: CreateAppointmentError): Recovery | undefined {
-  if (error.code !== 'validation_failed' && Object.hasOwn(error, 'fields')) return
+  if (error.code !== 'validation_failed' && !isCodeOnly(error)) return
   if (status === 404 && error.code === 'meeting_type_not_found') return { step: 'catalog' }
   if (status === 409 && error.code === 'slot_unavailable') return { step: 'time', message: 'Это время больше недоступно. Выберите другой слот' }
   if (status === 422 && error.code === 'validation_failed') return validationRecovery(error.fields)

@@ -41,7 +41,7 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
       </div>
     </header>
 
-    <main v-if="currentSection" class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+    <main v-if="currentSection" class="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-4 py-8 text-center sm:px-6 sm:py-12">
       <component :is="currentSection.icon" class="mb-5 size-8 text-primary" aria-hidden="true" />
       <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ currentSection.sectionTitle }}</h1>
       <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />

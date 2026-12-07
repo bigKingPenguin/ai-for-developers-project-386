@@ -21,12 +21,12 @@ test('Tab последовательно выделяет ссылки и кно
   for (const [path, labels] of [
     ['/', ['Записаться', 'Управление']],
     ['/book', ['На главную']],
-    ['/manage', ['Типы встреч', 'Предстоящие встречи', 'Создать тип', 'На главную']],
+    ['/manage', ['Типы встреч', 'Создать тип', 'На главную']],
   ] as const) {
     await page.goto(path)
     for (const label of labels) {
       const byName = { name: label, exact: true }
-      const control = page.getByRole('link', byName).or(page.getByRole('button', byName))
+      const control = page.getByRole('link', byName).or(page.getByRole('button', byName)).or(page.getByRole('tab', byName))
       await control.waitFor()
       await page.keyboard.press('Tab')
       const focus = await control.evaluate(async (element) => {
@@ -93,16 +93,19 @@ test('выбранный раздел управления выделен до �
   context.after(() => browser.close())
   const page = await browser.newPage({ baseURL: server.address })
   await page.goto('/manage')
-  const group = page.getByRole('group', { name: 'Раздел управления' })
-  const colors = async () => group.getByRole('button').evaluateAll(async buttons => {
+  const group = page.getByRole('tablist', { name: 'Раздел управления' })
+  const colors = async () => group.getByRole('tab').evaluateAll(async buttons => {
     await Promise.all(buttons.flatMap(el => el.getAnimations().map(animation => animation.finished)))
     return buttons.map(el => getComputedStyle(el).backgroundColor)
   })
   await group.waitFor()
-  assert.equal(await group.getByRole('button', { pressed: true }).innerText(), 'Типы встреч')
+  const active = group.getByRole('tab', { selected: true })
+  assert.equal(await active.innerText(), 'Типы встреч')
   const [selected, idle] = await colors()
   assert.notEqual(selected, idle)
-  await group.getByRole('button', { name: 'Предстоящие встречи' }).press('Enter')
-  assert.equal(await group.getByRole('button', { pressed: true }).innerText(), 'Предстоящие встречи')
+  await active.press('ArrowRight')
+  await page.getByRole('tabpanel', { name: 'Предстоящие встречи' }).waitFor()
+  assert.equal(await active.innerText(), 'Предстоящие встречи')
+  assert.ok(await active.evaluate(el => el === document.activeElement))
   assert.deepEqual(await colors(), [idle, selected])
 })

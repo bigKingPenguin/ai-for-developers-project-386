@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { createMeetingType, type MeetingTypeFieldError, type MeetingTypeInput } from '../api/generated'
-import { durationOptions, isJson, trimMeetingText, usableMeetingType } from '../meetingType'
+import { durationOptions, hasLineBreak, isCodeOnly, isJson, trimMeetingText, usableMeetingType } from '../meetingType'
 import { Button } from './ui/button'
+import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { Textarea } from './ui/textarea'
 
 const emit = defineEmits<{ close: [], created: [] }>()
-const dialog = ref<HTMLDialogElement>()
 const form = reactive<MeetingTypeInput>({ title: '', description: '', durationMinutes: 30 })
 const saving = ref(false)
 const message = ref('')
@@ -18,19 +22,13 @@ const hints: Record<Field, Partial<Record<MeetingTypeFieldError['code'], string>
   description: { required, invalid_type: invalidType, too_long: 'Введите не более 500 символов' },
   durationMinutes: { required, invalid_type: invalidType, unsupported_duration: 'Выберите 15, 30 или 60 минут' },
 }
-onMounted(() => dialog.value?.showModal())
-
-function cancel() {
-  if (saving.value) return
-  dialog.value?.close()
-  emit('close')
-}
 
 function showFieldErrors(fields: MeetingTypeFieldError[]) {
   if (!Array.isArray(fields) || !fields.length) return false
   const messages: Partial<Record<Field, string>> = {}
   for (const entry of fields) {
-    if (!entry || !Object.hasOwn(hints, entry.field) || !Object.hasOwn(hints[entry.field], entry.code) || messages[entry.field]) return false
+    if (!entry || typeof entry.field !== 'string' || typeof entry.code !== 'string' ||
+      !Object.hasOwn(hints, entry.field) || !Object.hasOwn(hints[entry.field], entry.code) || messages[entry.field]) return false
     messages[entry.field] = hints[entry.field][entry.code]
   }
   errors.value = messages
@@ -45,7 +43,7 @@ async function submit() {
   for (const [field, limit] of [['title', 100], ['description', 500]] as const) {
     if (!body[field]) errors.value[field] = required
     else if ([...body[field]].length > limit) errors.value[field] = hints[field].too_long
-    else if (field === 'title' && /[\r\n\v\f\u0085\u2028\u2029]/u.test(body.title)) errors.value.title = hints.title.must_be_single_line
+    else if (field === 'title' && hasLineBreak(body.title)) errors.value.title = hints.title.must_be_single_line
   }
   if (Object.keys(errors.value).length) return
   saving.value = true
@@ -53,11 +51,10 @@ async function submit() {
     const { response, data, error } = await createMeetingType({ body, redirect: 'error' })
     if (response?.status === 201 && isJson(response) && data && usableMeetingType(data) &&
       data.title === body.title && data.description === body.description && data.durationMinutes === body.durationMinutes) {
-      dialog.value?.close()
       emit('created')
       return
     }
-    if (isJson(response) && response?.status === 409 && error?.code === 'duplicate_meeting_type' && !Object.hasOwn(error, 'fields')) {
+    if (isJson(response) && response?.status === 409 && error?.code === 'duplicate_meeting_type' && isCodeOnly(error)) {
       message.value = 'Тип встречи с таким названием, описанием и длительностью уже существует'
       return
     }
@@ -72,32 +69,44 @@ async function submit() {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="create-heading" class="m-auto w-11/12 max-w-md rounded-xl border bg-background p-6 text-left text-foreground backdrop:bg-black/50"
-    @cancel.prevent="cancel">
-    <h2 id="create-heading" class="text-xl font-semibold">Создать тип встречи</h2>
-    <form class="mt-4 grid gap-4" @submit.prevent="submit">
-      <label class="grid gap-1">Название
-        <textarea v-model="form.title" name="title" rows="1" class="rounded-md border p-2" :disabled="saving"
+  <DialogContent :show-close-button="false" class="max-h-[90dvh] overflow-y-auto sm:max-w-md"
+    @escape-key-down="saving && $event.preventDefault()" @interact-outside.prevent>
+    <DialogHeader>
+      <DialogTitle>Создать тип встречи</DialogTitle>
+      <DialogDescription>Укажите сведения, которые увидит гость в каталоге.</DialogDescription>
+    </DialogHeader>
+    <form class="grid gap-4" @submit.prevent="submit">
+      <div class="grid gap-2">
+        <Label for="type-title">Название</Label>
+        <Input id="type-title" v-model="form.title" name="title" aria-required="true" :disabled="saving"
+          @multiline-paste="errors.title = hints.title.must_be_single_line"
           :aria-invalid="!!errors.title" :aria-describedby="errors.title ? 'title-error' : undefined" />
         <span v-if="errors.title" id="title-error" role="alert">{{ errors.title }}</span>
-      </label>
-      <label class="grid gap-1">Описание
-        <textarea v-model="form.description" name="description" rows="4" class="rounded-md border p-2" :disabled="saving"
+      </div>
+      <div class="grid gap-2">
+        <Label for="type-description">Описание</Label>
+        <Textarea id="type-description" v-model="form.description" name="description" rows="4" aria-required="true" :disabled="saving"
           :aria-invalid="!!errors.description" :aria-describedby="errors.description ? 'description-error' : undefined" />
         <span v-if="errors.description" id="description-error" role="alert">{{ errors.description }}</span>
-      </label>
-      <label class="grid gap-1">Длительность
-        <select v-model="form.durationMinutes" name="durationMinutes" class="rounded-md border p-2" :disabled="saving"
-          :aria-invalid="!!errors.durationMinutes" :aria-describedby="errors.durationMinutes ? 'duration-error' : undefined">
-          <option v-for="minutes in durationOptions" :key="minutes" :value="minutes">{{ minutes }} минут</option>
-        </select>
-        <span v-if="errors.durationMinutes" id="duration-error" role="alert">{{ errors.durationMinutes }}</span>
-      </label>
-      <p v-if="message" role="alert">{{ message }}</p>
-      <div class="flex gap-2">
-        <Button type="submit" :disabled="saving">{{ saving ? 'Сохраняем…' : 'Сохранить' }}</Button>
-        <Button type="button" variant="outline" :disabled="saving" @click="cancel">Отмена</Button>
       </div>
+      <div class="grid gap-2">
+        <Label id="duration-label" for="duration">Длительность</Label>
+        <Select v-model="form.durationMinutes" name="durationMinutes" :disabled="saving">
+          <SelectTrigger id="duration" aria-labelledby="duration-label" class="w-full px-3"
+            :aria-invalid="!!errors.durationMinutes" :aria-describedby="errors.durationMinutes ? 'duration-error' : undefined">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem v-for="minutes in durationOptions" :key="minutes" :value="minutes">{{ minutes }} минут</SelectItem>
+          </SelectContent>
+        </Select>
+        <span v-if="errors.durationMinutes" id="duration-error" role="alert">{{ errors.durationMinutes }}</span>
+      </div>
+      <p v-if="message" role="alert">{{ message }}</p>
+      <DialogFooter class="flex-row justify-end">
+        <Button type="button" variant="outline" :disabled="saving" @click="$emit('close')">Отмена</Button>
+        <Button type="submit" :disabled="saving">{{ saving ? 'Сохраняем…' : 'Сохранить' }}</Button>
+      </DialogFooter>
     </form>
-  </dialog>
+  </DialogContent>
 </template>

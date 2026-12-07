@@ -10,3 +10,15 @@ export function minutesSinceMidnight(time: unknown) {
   const [hours, minutes] = time.split(':').map(Number)
   return hours * 60 + minutes
 }
+
+export function isWorkday(dateMillis: number) {
+  const weekday = new Date(dateMillis).getUTCDay()
+  return weekday >= 1 && weekday <= 5
+}
+
+export function isWorkingSlot(slot: { start: string, end: string }, duration: number) {
+  const start = minutesSinceMidnight(slot.start)
+  const end = minutesSinceMidnight(slot.end)
+  const withinWorkHours = (start >= 10 * 60 && end <= 14 * 60) || (start >= 15 * 60 && end <= 19 * 60)
+  return withinWorkHours && start % 15 === 0 && end - start === duration
+}
