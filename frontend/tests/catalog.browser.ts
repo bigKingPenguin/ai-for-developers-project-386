@@ -75,12 +75,21 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 800 
       await page.getByRole('listitem').last().waitFor()
       await checkScrollLayout(page, true)
     }
-    const tabs = page.getByRole('tab')
+    const tabs = page.getByRole('navigation', { name: 'Раздел управления' }).getByRole('link')
     const lastTab = (await tabs.last().boundingBox())!
     const create = (await page.getByRole('button', { name: 'Создать формат' }).boundingBox())!
     assert.ok(lastTab.x + lastTab.width <= create.x || lastTab.y + lastTab.height <= create.y)
     await tabs.last().click()
     await page.getByText('guest@example.org').first().waitFor()
     await checkScrollLayout(page, true)
+    await page.waitForURL('**/manage/upcoming')
+    await page.reload()
+    await page.getByText('guest@example.org').first().waitFor()
+    await page.goBack()
+    await page.waitForURL('**/manage/formats')
+    await page.getByRole('button', { name: 'Создать формат' }).waitFor()
+    await page.goForward()
+    await page.waitForURL('**/manage/upcoming')
+    assert.equal(await tabs.last().getAttribute('aria-current'), 'page')
   })
 }

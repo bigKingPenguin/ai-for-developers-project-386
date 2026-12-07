@@ -51,7 +51,7 @@ async function openUpcoming() {
   openManage()
   await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного формата встречи'))
   expect(upcoming).not.toHaveBeenCalled()
-  button('Предстоящие встречи').focus()
+  document.querySelector<HTMLAnchorElement>('a[href="/manage/upcoming"]')!.click()
   await nextTick()
 }
 

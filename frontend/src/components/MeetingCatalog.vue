@@ -57,7 +57,7 @@ watch([() => props.id, state], () => {
     </div>
     <div v-else-if="!id && !state.items.length" class="list-state" role="status">
       <p class="text-base font-semibold">{{ owner ? 'Вы ещё не создали ни одного формата встречи' : 'Пока нет форматов встреч' }}</p>
-      <p class="max-w-md text-sm text-muted-foreground">{{ owner ? 'Нажмите «Создать формат», чтобы добавить в каталог первую встречу для гостей.' : 'Когда владелец добавит форматы встреч, здесь можно будет выбрать время для записи.' }}</p>
+      <p class="max-w-md text-sm text-muted-foreground">{{ owner ? 'Нажмите «Создать формат», чтобы добавить первый формат встречи в каталог.' : 'Когда владелец добавит форматы встреч, здесь можно будет выбрать время для бронирования.' }}</p>
     </div>
     <ul v-else-if="!id" class="space-y-3">
       <li v-for="type in state.items" :key="type.id">

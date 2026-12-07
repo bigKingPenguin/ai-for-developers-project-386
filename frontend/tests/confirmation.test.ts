@@ -40,6 +40,8 @@ async function openForm() {
   await vi.waitFor(() => button(date))
   await click(date)
   await click('11:00')
+  expect(document.querySelector('[name=guestEmail]')).toBeNull()
+  await click('Продолжить')
 }
 function field(name: string) {
   const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`)
@@ -54,7 +56,6 @@ async function review() {
   await openForm()
   fill('guestName', ' Анна ')
   fill('guestEmail', ' anna+work@example.org ')
-  await click('Перейти к подтверждению')
 }
 const confirm = 'Подтвердить бронирование'
 const messages: Record<string, string> = {
@@ -75,13 +76,13 @@ test.each(examples)('общий пример Go/Vue: $field, $input', async ({ f
     await nextTick()
   } else {
     fill(name, input)
-    await click('Перейти к подтверждению')
   }
   if (code) {
+    if (!multilinePaste) await click(confirm)
     const el = field(name)
     expect(el.value).toBe(multilinePaste ? contacts.guestName : input)
     expect(document.getElementById(el.getAttribute('aria-describedby')!)?.textContent).toBe(messages[code])
-    expect(text()).not.toContain(confirm)
+    expect(sdk.createAppointment).not.toHaveBeenCalled()
   } else {
     sdk.createAppointment.mockResolvedValueOnce(success({ ...appointment, [name]: value }, 201))
     await click(confirm)
@@ -95,12 +96,11 @@ afterEach(() => {
 })
 test('гость сверяет сведения, исправляет контакты и однократно подтверждает бронирование', async () => {
   await review()
-  for (const value of ['Встреча', 'Обсуждение проекта', '30 минут', '14 декабря, понедельник', '11:00–11:30', 'МСК', ...Object.values(contacts)]) {
+  for (const value of ['Встреча', 'Обсуждение проекта', '30 минут', '14 декабря, понедельник', '11:00–11:30', 'МСК']) {
     expect(text()).toContain(value)
   }
-  await click('Изменить данные')
+  expect(field('guestEmail').value.trim()).toBe(contacts.guestEmail)
   fill('guestName', ' Анна П. ')
-  await click('Перейти к подтверждению')
   let resolve!: (value: unknown) => void
   sdk.createAppointment.mockReturnValueOnce(new Promise(done => { resolve = done }))
   button(confirm).click()
@@ -119,7 +119,7 @@ test('гость сверяет сведения, исправляет конт�
   expect(formatLink()).not.toBeNull()
 })
 
-const unknown = 'Возможно, запись уже создана'
+const unknown = 'Возможно, встреча уже забронирована'
 test('после неизвестного результата явный выбор того же формата начинает новый сценарий', async () => {
   await review()
   sdk.createAppointment.mockRejectedValueOnce(new Error('offline'))
@@ -154,9 +154,10 @@ test.each([
   sdk.createAppointment.mockResolvedValueOnce(failure(422, { code: 'validation_failed', fields: [{ field: fieldName, code }] }))
   await click(confirm)
   await vi.waitFor(() => button(date))
-  expect(text()).not.toContain('Перейти к подтверждению')
+  expect(text()).not.toContain('Продолжить')
   await click(days[1].date)
   await click('11:00')
+  await click('Продолжить')
   expect(field('guestEmail').value).toBe(contacts.guestEmail)
 })
 test('422 у обоих контактов: сообщения связаны с полями, выбор времени сохранён', async () => {
@@ -170,8 +171,8 @@ test('422 у обоих контактов: сообщения связаны с
     expect(document.getElementById(field(name).getAttribute('aria-describedby')!)?.textContent).toBe(messages[code])
   }
   fill('guestEmail', 'li@example.org')
-  await click('Перейти к подтверждению')
-  expect(text()).toContain('li@example.org')
+  expect(location.pathname).toBe('/book/m/confirm')
+  expect(field('guestEmail').value).toBe('li@example.org')
   expect(text()).toContain('11:00–11:30')
   expect(sdk.getMeetingTypeAvailability).toHaveBeenCalledTimes(1)
 })
@@ -182,7 +183,7 @@ test.each([
   sdk.createAppointment.mockResolvedValueOnce(failure(status, { code }))
   await click(confirm)
   await vi.waitFor(() => field('guestEmail'))
-  await vi.waitFor(() => expect(document.body.textContent).toContain('Запись не создана'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Встреча не забронирована'))
   expect(text()).not.toContain(unknown)
   expect(field('guestEmail').value).toBe(contacts.guestEmail)
   expect(sdk.createAppointment).toHaveBeenCalledTimes(1)
@@ -208,6 +209,7 @@ test.each(['та же дата', 'другая дата', 'пустое окно
     if (index === 1) await click(days[1].date)
     expect(button('12:00').getAttribute('aria-pressed')).toBe('false')
     await click('12:00')
+    await click('Продолжить')
     expect(field('guestName').value).toBe(contacts.guestName)
     expect(field('guestEmail').value).toBe(contacts.guestEmail)
   }
@@ -217,9 +219,11 @@ test('смена даты сохраняет введённые контакты
   await openForm()
   fill('guestName', 'Ли')
   fill('guestEmail', 'a@example.org')
+  await click('Изменить дату и время')
   await click(days[1].date)
-  expect(text()).not.toContain('Перейти к подтверждению')
+  expect(text()).not.toContain('Продолжить')
   await click('11:00')
+  await click('Продолжить')
   expect(field('guestName').value).toBe('Ли')
   expect(field('guestEmail').value).toBe('a@example.org')
 })
@@ -234,6 +238,7 @@ test('если обновление после конфликта не удал�
   await vi.waitFor(() => button('11:00'))
   expect(button('11:00').getAttribute('aria-pressed')).toBe('false')
   await click('11:00')
+  await click('Продолжить')
   expect(field('guestName').value).toBe(contacts.guestName)
   expect(sdk.createAppointment).toHaveBeenCalledTimes(1)
   expect(sdk.getMeetingTypeAvailability).toHaveBeenCalledTimes(3)
@@ -268,10 +273,12 @@ test.each([
   else sdk.createAppointment.mockResolvedValueOnce(result)
   await click(confirm)
   await vi.waitFor(() => expect(text()).toContain(unknown))
-  for (const value of ['Обратитесь к владельцу', contacts.guestName, contacts.guestEmail, '14 декабря, понедельник', '11:00–11:30']) expect(text()).toContain(value)
+  for (const value of ['Обратитесь к владельцу', '14 декабря, понедельник', '11:00–11:30']) expect(text()).toContain(value)
+  expect(field('guestName').value).toBe(contacts.guestName)
+  expect(field('guestEmail').value).toBe(contacts.guestEmail)
   expect(text()).not.toContain('Встреча забронирована')
   expect(text()).not.toContain(confirm)
-  expect(document.querySelector('[href="/manage"]')).toBeNull()
+  expect(document.querySelector('main [href="/manage"]')).toBeNull()
   expect(sdk.createAppointment).toHaveBeenCalledTimes(1)
   expect(sdk.getMeetingTypeAvailability).toHaveBeenCalledTimes(1)
 })

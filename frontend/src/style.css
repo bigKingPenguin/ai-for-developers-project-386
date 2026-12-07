@@ -125,10 +125,14 @@
   body {
     @apply bg-background text-foreground;
     @apply font-sans;
+    cursor: default;
     }
 }
 
 @layer components {
+  .nav-link {
+    @apply rounded-sm hover:text-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
+  }
   .page-container {
     @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
   }
@@ -138,6 +142,14 @@
   .field-feedback {
     @apply min-h-4 text-xs leading-4 text-destructive wrap-anywhere;
   }
+}
+
+/* Keep the hit target under the pointer even when its native control is disabled. */
+:where(button, a[href], [role="button"], [role="option"], [role="combobox"]) { cursor: pointer; }
+:where(input:not([type="hidden"]), textarea, [contenteditable="true"]) { cursor: text; }
+:is(button, a, input, textarea, [role="option"]):is(:disabled, [aria-disabled="true"], [data-disabled]) {
+  cursor: not-allowed;
+  pointer-events: auto;
 }
 
 [data-sonner-toast][data-styled=true]:is([data-type=success], [data-type=error]) {

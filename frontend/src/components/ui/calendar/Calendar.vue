@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { CalendarRootEmits, CalendarRootProps } from 'reka-ui'
+import { isSameMonth } from '@internationalized/date'
 import { CalendarRoot, useForwardPropsEmits } from 'reka-ui'
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNextButton, CalendarPrevButton } from '.'
 
@@ -10,10 +11,11 @@ const forwarded = useForwardPropsEmits(props, emits)
 </script>
 
 <template>
-  <CalendarRoot v-slot="{ grid, weekDays }" v-bind="forwarded" data-slot="calendar" class="min-w-0">
-    <CalendarHeader>
-      <CalendarHeading />
-      <nav class="pointer-events-none flex items-center gap-1 absolute top-0 inset-x-0 justify-between">
+  <CalendarRoot v-slot="{ grid, weekDays }" v-bind="forwarded" data-slot="calendar" class="w-full max-w-96">
+    <CalendarHeader class="min-h-9 pt-0 px-10">
+      <CalendarHeading class="text-base" />
+      <nav v-if="!minValue || !maxValue || !isSameMonth(minValue, maxValue)" aria-label="Выбор месяца"
+        class="pointer-events-none absolute inset-x-0 flex items-center justify-between">
         <CalendarPrevButton aria-label="Предыдущий месяц">
           <slot name="calendar-prev-icon" />
         </CalendarPrevButton>
@@ -35,7 +37,7 @@ const forwarded = useForwardPropsEmits(props, emits)
           </CalendarGridRow>
         </CalendarGridHead>
         <CalendarGridBody>
-          <CalendarGridRow v-for="(weekDates, index) in month.rows" :key="`weekDate-${index}`" class="mt-2 w-full">
+          <CalendarGridRow v-for="(weekDates, index) in month.rows" :key="`weekDate-${index}`" class="mt-2.5 w-full">
             <CalendarCell
               v-for="weekDate in weekDates"
               :key="weekDate.toString()"

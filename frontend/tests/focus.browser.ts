@@ -18,20 +18,21 @@ test('Tab последовательно выделяет ссылки и кно
   context.after(() => browser.close())
   const page = await browser.newPage({ baseURL: server.address })
 
+  const header = ['By Appointment Only', 'Бронирование', 'Управление']
   for (const [path, labels] of [
-    ['/', ['Записаться', 'Управление']],
+    ['/', ['Забронировать встречу']],
     ['/book', ['На главную']],
-    ['/manage', ['На главную', 'Форматы встреч', 'Создать формат']],
+    ['/manage', ['На главную', 'Форматы встреч', 'Предстоящие встречи', 'Создать формат']],
   ] as const) {
     await page.goto(path)
-    for (const label of labels) {
+    for (const label of [...header, ...labels]) {
       const byName = { name: label, exact: true }
-      const control = page.getByRole('link', byName).or(page.getByRole('button', byName)).or(page.getByRole('tab', byName))
+      const control = page.getByRole('link', byName).or(page.getByRole('button', byName))
       await control.waitFor()
       await page.keyboard.press('Tab')
       const focus = await control.evaluate(async (element) => {
         await Promise.all(element.getAnimations().map(animation => animation.finished))
-        const isTab = element.getAttribute('role') === 'tab'
+        const isTab = !!element.closest('nav[aria-label="Раздел управления"]')
         const style = getComputedStyle(isTab ? element.querySelector('span')! : element)
         // Обводка с отступом находится на фоне карточки или самой страницы.
         const card = element.closest('[data-slot="card"]')
@@ -95,8 +96,8 @@ test('выбранный раздел управления выделен до �
   context.after(() => browser.close())
   const page = await browser.newPage({ baseURL: server.address })
   await page.goto('/manage')
-  const group = page.getByRole('tablist', { name: 'Раздел управления' })
-  const colors = async () => group.getByRole('tab').evaluateAll(async buttons => {
+  const group = page.getByRole('navigation', { name: 'Раздел управления' })
+  const colors = async () => group.getByRole('link').evaluateAll(async buttons => {
     await Promise.all(buttons.flatMap(el => el.getAnimations().map(animation => animation.finished)))
     return buttons.map(el => {
       const style = getComputedStyle(el)
@@ -104,15 +105,16 @@ test('выбранный раздел управления выделен до �
     })
   })
   await group.waitFor()
-  const active = group.getByRole('tab', { selected: true })
+  const active = group.locator('a[aria-current=page]')
   assert.equal(await active.innerText(), 'Форматы встреч')
   const [selected, idle] = await colors()
   const transparent = 'rgba(0, 0, 0, 0)'
   assert.deepEqual(idle, [transparent, transparent, '2px', 'none'])
   assert.notEqual(selected[1], transparent)
   assert.deepEqual(selected, [transparent, selected[1], '2px', 'none'])
-  await active.press('ArrowRight')
-  await page.getByRole('tabpanel', { name: 'Предстоящие встречи' }).waitFor()
+  await active.press('Tab')
+  await page.keyboard.press('Enter')
+  await page.waitForURL('**/manage/upcoming')
   assert.equal(await active.innerText(), 'Предстоящие встречи')
   assert.ok(await active.evaluate(el => el === document.activeElement))
   assert.ok(await active.evaluate(el => {
@@ -123,7 +125,7 @@ test('выбранный раздел управления выделен до �
       el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).borderBottomWidth)
   }))
   assert.deepEqual(await colors(), [idle, selected])
-  await group.getByRole('tab', { name: 'Форматы встреч' }).click()
+  await group.getByRole('link', { name: 'Форматы встреч' }).click()
   assert.ok(await active.evaluate(el => el.matches(':focus') && !el.matches(':focus-visible') &&
     getComputedStyle(el.querySelector('span')!).outlineStyle === 'none'))
   assert.deepEqual(await colors(), [selected, idle])

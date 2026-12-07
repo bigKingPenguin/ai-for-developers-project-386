@@ -43,8 +43,8 @@ export function appointmentRecovery(status: number, error: CreateAppointmentErro
   if (status === 404 && error.code === 'meeting_type_not_found') return { step: 'catalog' }
   if (status === 409 && error.code === 'slot_unavailable') return { step: 'time', message: 'Это время больше недоступно. Выберите другой слот' }
   if (status === 422 && error.code === 'validation_failed') return validationRecovery(error.fields)
-  if (status === 413 && error.code === 'request_body_too_large') return { step: 'contacts', message: 'Запись не создана: запрос слишком большой. Сократите контактные данные.' }
+  if (status === 413 && error.code === 'request_body_too_large') return { step: 'contacts', message: 'Встреча не забронирована: запрос слишком большой. Сократите контактные данные.' }
   if ((status === 400 && error.code === 'invalid_request') || (status === 415 && error.code === 'unsupported_media_type')) {
-    return { step: 'contacts', message: 'Запись не создана: сервер отклонил формат запроса. Обратитесь к владельцу календаря.' }
+    return { step: 'contacts', message: 'Встреча не забронирована: сервер отклонил формат запроса. Обратитесь к владельцу календаря.' }
   }
 }

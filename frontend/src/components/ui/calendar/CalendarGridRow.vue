@@ -15,7 +15,7 @@ const forwardedProps = useForwardProps(delegatedProps)
 <template>
   <CalendarGridRow
     data-slot="calendar-grid-row"
-    :class="cn('flex', props.class)" v-bind="forwardedProps"
+    :class="cn('grid grid-cols-7 gap-x-1.5 sm:gap-x-2', props.class)" v-bind="forwardedProps"
   >
     <slot />
   </CalendarGridRow>

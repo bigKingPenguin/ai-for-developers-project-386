@@ -5,7 +5,10 @@ test('собранный сервер открывает публичные ст
   const { address, close } = await startServer()
   const signal = AbortSignal.timeout(4000)
   try {
-    for (const path of ['/', '/book', '/manage', '/b%6Fok', '/book/m', '/b%6Fok/a%2Fb/confirm']) {
+    const redirect = await fetch(`${address}/manage`, { signal, redirect: 'manual' })
+    expect(redirect.status).toBe(302)
+    expect(redirect.headers.get('location')).toBe('/manage/formats')
+    for (const path of ['/', '/book', '/manage/formats', '/manage/upcoming', '/b%6Fok', '/book/m', '/b%6Fok/a%2Fb/confirm']) {
       const response = await fetch(`${address}${path}`, { signal, redirect: 'error' })
       expect(response.status, path).toBe(200)
       expect(response.headers.get('content-type')).toContain('text/html')

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { createApp } from 'vue'
+import { parseDate } from '@internationalized/date'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../src/App.vue'
 
@@ -68,6 +69,8 @@ test('гость выбирает одноимённый тип по ID, дос�
   availability.mockResolvedValueOnce(success({ days }))
   await selectSecondType()
   await vi.waitFor(() => expect(button('2026-12-27')).toBeDefined())
+  expect(document.querySelector('button[aria-label="Предыдущий месяц"]')).toBeNull()
+  expect(document.querySelector('button[aria-label="Следующий месяц"]')).toBeNull()
   expect(availability).toHaveBeenCalledWith(expect.objectContaining({ path: { meetingTypeId: 'z' } }))
   expect(text()).toContain('МСК (UTC+3)')
   for (const day of days) expect((button(day.date).getAttribute('aria-disabled') === 'true')).toBe(!day.slots.length)
@@ -76,6 +79,36 @@ test('гость выбирает одноимённый тип по ID, дос�
   await vi.waitFor(() => expect(button('11:00').getAttribute('aria-pressed')).toBe('true'))
   button('2026-12-15').click()
   await vi.waitFor(() => expect(button('11:00').getAttribute('aria-pressed')).toBe('false'))
+})
+
+test('окно на границе года: гость листает только два месяца и возвращается к выбранной дате', async () => {
+  const start = parseDate('2026-12-28')
+  const windowDays = Array.from({ length: 14 }, (_, i) => ({
+    date: start.add({ days: i }).toString(),
+    slots: i === 7 ? days[0].slots : [],
+  }))
+  availability.mockResolvedValueOnce(success({ days: windowDays }))
+  await selectSecondType()
+  const heading = () => document.querySelector('[data-slot=calendar-heading]')?.textContent
+  await vi.waitFor(() => expect(heading()).toMatch(/декабрь 2026/i))
+  const prev = document.querySelector<HTMLButtonElement>('button[aria-label="Предыдущий месяц"]')!
+  const next = document.querySelector<HTMLButtonElement>('button[aria-label="Следующий месяц"]')!
+  expect(prev.disabled).toBe(true)
+  next.click()
+  await vi.waitFor(() => expect(heading()).toMatch(/январь 2027/i))
+  expect(next.disabled).toBe(true)
+  expect(document.querySelectorAll('[data-slot=calendar-grid]')).toHaveLength(1)
+  button('2027-01-04').click()
+  await vi.waitFor(() => expect(button('11:00')).toBeDefined())
+  prev.click()
+  await vi.waitFor(() => expect(heading()).toMatch(/декабрь 2026/i))
+
+  list.mockResolvedValueOnce(success(types))
+  document.querySelector<HTMLAnchorElement>('a[href="/book"]')!.click()
+  await vi.waitFor(() => expect(text()).toContain('Собеседование'))
+  history.back()
+  await vi.waitFor(() => expect(heading()).toMatch(/январь 2027/i))
+  expect(button('2027-01-04').hasAttribute('data-selected')).toBe(true)
 })
 
 test('всё окно занято: гость видит все даты и при возврате в каталог видит новый тип', async () => {

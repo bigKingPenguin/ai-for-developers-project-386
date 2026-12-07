@@ -1,6 +1,8 @@
 export const sectionPaths = {
   catalog: '/book',
   management: '/manage',
+  formats: '/manage/formats',
+  upcoming: '/manage/upcoming',
 } as const
 
 export function matchSectionPath(pathname: string) {
@@ -10,6 +12,9 @@ export function matchSectionPath(pathname: string) {
     const root = `/${decodeURIComponent(section)}`
     if (id === undefined) {
       if (root === '/manage' || root === '/book' || root === '/') return { root }
+    } else if (root === '/manage' && step === undefined) {
+      const tab = decodeURIComponent(id)
+      if (tab === 'formats' || tab === 'upcoming') return { root, managementSection: tab }
     } else if (root === '/book' && id && (step === undefined || decodeURIComponent(step) === 'confirm')) {
       return { root, id: decodeURIComponent(id), confirm: step !== undefined }
     }
