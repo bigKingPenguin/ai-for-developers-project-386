@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { createMeetingType, type FieldError, type MeetingTypeInput } from '../api/generated'
-import { isJson, trimMeetingText, usableMeetingType } from '../meetingType'
+import { durationOptions, isJson, trimMeetingText, usableMeetingType } from '../meetingType'
 import { Button } from './ui/button'
 
 const emit = defineEmits<{ close: [], created: [] }>()
@@ -55,7 +55,8 @@ async function submit() {
   saving.value = true
   try {
     const { response, data, error } = await createMeetingType({ body, redirect: 'error' })
-    if (response?.status === 201 && isJson(response) && usableMeetingType(data)) {
+    if (response?.status === 201 && isJson(response) && data && usableMeetingType(data) &&
+      data.title === body.title && data.description === body.description && data.durationMinutes === body.durationMinutes) {
       dialog.value?.close()
       emit('created')
       return
@@ -92,7 +93,7 @@ async function submit() {
       <label class="grid gap-1">Длительность
         <select v-model="form.durationMinutes" name="durationMinutes" class="rounded-md border p-2" :disabled="saving"
           :aria-invalid="!!errors.durationMinutes" :aria-describedby="errors.durationMinutes ? 'duration-error' : undefined">
-          <option v-for="minutes in [15, 30, 60]" :key="minutes" :value="minutes">{{ minutes }} минут</option>
+          <option v-for="minutes in durationOptions" :key="minutes" :value="minutes">{{ minutes }} минут</option>
         </select>
         <span v-if="errors.durationMinutes" id="duration-error" role="alert">{{ errors.durationMinutes }}</span>
       </label>

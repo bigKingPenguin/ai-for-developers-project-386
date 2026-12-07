@@ -132,7 +132,7 @@ test('после создания владелец видит успех; при
 
 test.each(examples)('$name: форма и API используют общие примеры текста', async e => {
   list.mockResolvedValue(success([]))
-  create.mockResolvedValue(success(item, 201))
+  create.mockImplementation(({ body }) => success({ ...body, id: item.id }, 201))
   openManage()
   await openForm()
   enter('title', item.title)
@@ -168,6 +168,9 @@ test.each([
   ['сбой сети', new Error(), unavailable],
   ['неожиданная пара', refused(500, { code: 'duplicate_meeting_type' }), unavailable],
   ['пустой успех', success({}, 201), unavailable],
+  ['ответ с другим названием', success({ ...item, title: 'Другой тип' }, 201), unavailable],
+  ['ответ с другим описанием', success({ ...item, description: 'Другие сведения' }, 201), unavailable],
+  ['ответ с другой длительностью', success({ ...item, durationMinutes: 60 }, 201), unavailable],
   ['неизвестное поле', refused(422, { code: 'validation_failed', fields: [{ field: 'end', code: 'required' }] }), unavailable],
   ['причина другого поля', refused(422, { code: 'validation_failed', fields: [{ field: 'description', code: 'unsupported_duration' }] }), unavailable],
 ])('%s: остаются ввод и сообщение формы, POST не повторяется', async (_, result, expected) => {
