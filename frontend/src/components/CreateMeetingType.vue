@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { createMeetingType, type FieldError, type MeetingTypeInput } from '../api/generated'
+import { createMeetingType, type MeetingTypeFieldError, type MeetingTypeInput } from '../api/generated'
 import { durationOptions, isJson, trimMeetingText, usableMeetingType } from '../meetingType'
 import { Button } from './ui/button'
 
@@ -9,11 +9,11 @@ const dialog = ref<HTMLDialogElement>()
 const form = reactive<MeetingTypeInput>({ title: '', description: '', durationMinutes: 30 })
 const saving = ref(false)
 const message = ref('')
-type Field = Extract<FieldError['field'], 'title' | 'description' | 'durationMinutes'>
+type Field = MeetingTypeFieldError['field']
 const errors = ref<Partial<Record<Field, string>>>({})
 const required = 'Заполните поле'
 const invalidType = 'Проверьте значение поля'
-const hints: Record<Field, Partial<Record<FieldError['code'], string>>> = {
+const hints: Record<Field, Partial<Record<MeetingTypeFieldError['code'], string>>> = {
   title: { required, invalid_type: invalidType, too_long: 'Введите не более 100 символов', must_be_single_line: 'Введите название в одну строку' },
   description: { required, invalid_type: invalidType, too_long: 'Введите не более 500 символов' },
   durationMinutes: { required, invalid_type: invalidType, unsupported_duration: 'Выберите 15, 30 или 60 минут' },
@@ -26,15 +26,11 @@ function cancel() {
   emit('close')
 }
 
-function isMeetingField(field: FieldError['field']): field is Field {
-  return Object.hasOwn(hints, field)
-}
-
-function showFieldErrors(fields: FieldError[]) {
+function showFieldErrors(fields: MeetingTypeFieldError[]) {
   if (!Array.isArray(fields) || !fields.length) return false
   const messages: Partial<Record<Field, string>> = {}
   for (const entry of fields) {
-    if (!entry || !isMeetingField(entry.field) || !Object.hasOwn(hints[entry.field], entry.code) || messages[entry.field]) return false
+    if (!entry || !Object.hasOwn(hints, entry.field) || !Object.hasOwn(hints[entry.field], entry.code) || messages[entry.field]) return false
     messages[entry.field] = hints[entry.field][entry.code]
   }
   errors.value = messages

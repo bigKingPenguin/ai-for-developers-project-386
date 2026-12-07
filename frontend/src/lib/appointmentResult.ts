@@ -1,4 +1,4 @@
-import type { Appointment, FieldError, CreateAppointmentError, CreateAppointmentInput, Slot } from '../api/generated'
+import type { Appointment, AppointmentFieldError, CreateAppointmentError, CreateAppointmentInput, Slot } from '../api/generated'
 import { contactMessage, type ContactErrors } from './guestContacts'
 import { usableMeetingType } from '../meetingType'
 
@@ -13,7 +13,7 @@ type Recovery =
   | { step: 'catalog' }
   | { step: 'time' | 'contacts', message: string, errors?: ContactErrors, resetDate?: boolean }
 
-function validationRecovery(fields: FieldError[]): Recovery | undefined {
+function validationRecovery(fields: AppointmentFieldError[]): Recovery | undefined {
   if (!Array.isArray(fields) || !fields.length) return
   const seen = new Set<string>()
   const errors: ContactErrors = {}

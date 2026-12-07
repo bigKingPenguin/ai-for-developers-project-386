@@ -14,6 +14,23 @@ export type Appointment = {
     guestEmail: string;
 };
 
+export type AppointmentFieldError = (FieldError & {
+    field: 'meetingTypeId';
+    code: 'required' | 'invalid_type';
+}) | (FieldError & {
+    field: 'date';
+    code: 'required' | 'invalid_type' | 'invalid_date' | 'non_working_day';
+}) | (FieldError & {
+    field: 'start';
+    code: 'required' | 'invalid_type' | 'invalid_time' | 'invalid_start';
+}) | (FieldError & {
+    field: 'guestName';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line';
+}) | (FieldError & {
+    field: 'guestEmail';
+    code: 'required' | 'invalid_type' | 'invalid_email';
+});
+
 export type Availability = {
     days: [
         AvailabilityDay,
@@ -52,9 +69,13 @@ export type CreateAppointmentInput = {
     guestEmail: string;
 };
 
+export type DuplicateMeetingTypeBody = {
+    code: 'duplicate_meeting_type';
+};
+
 export type FieldError = {
     field: 'title' | 'description' | 'durationMinutes' | 'meetingTypeId' | 'date' | 'start' | 'guestName' | 'guestEmail';
-    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'unsupported_duration' | 'invalid_email' | 'invalid_date' | 'non_working_day' | 'invalid_time' | 'invalid_start';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'invalid_date' | 'non_working_day' | 'invalid_time' | 'invalid_start' | 'unsupported_duration' | 'invalid_email';
 };
 
 export type InternalErrorBody = {
@@ -71,6 +92,17 @@ export type MeetingType = {
     description: string;
     durationMinutes: 15 | 30 | 60;
 };
+
+export type MeetingTypeFieldError = (FieldError & {
+    field: 'title';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line';
+}) | (FieldError & {
+    field: 'description';
+    code: 'required' | 'invalid_type' | 'too_long';
+}) | (FieldError & {
+    field: 'durationMinutes';
+    code: 'required' | 'invalid_type' | 'unsupported_duration';
+});
 
 export type MeetingTypeInput = {
     /**
@@ -103,6 +135,10 @@ export type Slot = {
     end: MoscowTime;
 };
 
+export type SlotUnavailableBody = {
+    code: 'slot_unavailable';
+};
+
 export type UnsupportedMediaTypeBody = {
     code: 'unsupported_media_type';
 };
@@ -118,10 +154,7 @@ export type UpcomingAppointment = {
     isCurrent: boolean;
 };
 
-export type ValidationFailure = {
-    code: 'validation_failed';
-    fields: Array<FieldError>;
-};
+export type ValidationFailureCode = 'validation_failed';
 
 export type CreateAppointmentData = {
     body: CreateAppointmentInput;
@@ -142,9 +175,7 @@ export type CreateAppointmentErrors = {
     /**
      * The request conflicts with the current state of the server.
      */
-    409: {
-        code: 'slot_unavailable';
-    };
+    409: SlotUnavailableBody;
     /**
      * Client error
      */
@@ -156,7 +187,10 @@ export type CreateAppointmentErrors = {
     /**
      * Client error
      */
-    422: ValidationFailure;
+    422: {
+        code: ValidationFailureCode;
+        fields: Array<AppointmentFieldError>;
+    };
     /**
      * Server error
      */
@@ -251,9 +285,7 @@ export type CreateMeetingTypeErrors = {
     /**
      * The request conflicts with the current state of the server.
      */
-    409: {
-        code: 'duplicate_meeting_type';
-    };
+    409: DuplicateMeetingTypeBody;
     /**
      * Client error
      */
@@ -265,7 +297,10 @@ export type CreateMeetingTypeErrors = {
     /**
      * Client error
      */
-    422: ValidationFailure;
+    422: {
+        code: ValidationFailureCode;
+        fields: Array<MeetingTypeFieldError>;
+    };
     /**
      * Server error
      */

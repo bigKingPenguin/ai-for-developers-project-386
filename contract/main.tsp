@@ -27,15 +27,47 @@ model MeetingTypeInput {
   ...Record<never>;
 }
 
+alias CommonCode = "required" | "invalid_type";
+alias SingleLineCode = CommonCode | "too_long" | "must_be_single_line";
+alias DateCode = CommonCode | "invalid_date" | "non_working_day";
+alias StartCode = CommonCode | "invalid_time" | "invalid_start";
+
+alias FieldName = "title" | "description" | "durationMinutes" | "meetingTypeId" | "date" | "start" | "guestName" | "guestEmail";
+alias FieldCode = SingleLineCode | DateCode | StartCode | "unsupported_duration" | "invalid_email";
+
 model FieldError {
-  field: "title" | "description" | "durationMinutes" | "meetingTypeId" | "date" | "start" | "guestName" | "guestEmail";
-  code: "required" | "invalid_type" | "too_long" | "must_be_single_line" | "unsupported_duration"
-    | "invalid_email" | "invalid_date" | "non_working_day" | "invalid_time" | "invalid_start";
+  field: FieldName;
+  code: FieldCode;
 }
 
-model ValidationFailure {
-  code: "validation_failed";
-  @minItems(1) fields: FieldError[];
+model FieldReason<Field extends FieldName, Code extends FieldCode> extends FieldError {
+  field: Field;
+  code: Code;
+}
+
+// Both unions use the same two JSON keys. Keep the Go handler's flat enum
+// representation while OpenAPI and the SDK narrow the permitted pairs.
+@extension("x-go-type", "FieldError")
+union MeetingTypeFieldError {
+  FieldReason<"title", SingleLineCode>,
+  FieldReason<"description", CommonCode | "too_long">,
+  FieldReason<"durationMinutes", CommonCode | "unsupported_duration">,
+}
+
+@extension("x-go-type", "FieldError")
+union AppointmentFieldError {
+  FieldReason<"meetingTypeId", CommonCode>,
+  FieldReason<"date", DateCode>,
+  FieldReason<"start", StartCode>,
+  FieldReason<"guestName", SingleLineCode>,
+  FieldReason<"guestEmail", CommonCode | "invalid_email">,
+}
+
+enum ValidationFailureCode { validation_failed }
+
+model ValidationFailure<Error> {
+  code: ValidationFailureCode;
+  @minItems(1) fields: Error[];
 }
 
 model Failure<Status extends int32, Body> {
@@ -43,14 +75,21 @@ model Failure<Status extends int32, Body> {
   @body body: Body;
 }
 
-model InvalidRequestBody { code: "invalid_request"; }
-model RequestBodyTooLargeBody { code: "request_body_too_large"; }
-model UnsupportedMediaTypeBody { code: "unsupported_media_type"; }
-model InternalErrorBody { code: "internal_error"; }
-model ServiceUnavailableBody { code: "service_unavailable"; }
+model CodeOnly<Code> {
+  code: Code;
+  ...Record<never>;
+}
+
+model InvalidRequestBody is CodeOnly<"invalid_request">;
+model RequestBodyTooLargeBody is CodeOnly<"request_body_too_large">;
+model UnsupportedMediaTypeBody is CodeOnly<"unsupported_media_type">;
+model InternalErrorBody is CodeOnly<"internal_error">;
+model ServiceUnavailableBody is CodeOnly<"service_unavailable">;
+model DuplicateMeetingTypeBody is CodeOnly<"duplicate_meeting_type">;
+model SlotUnavailableBody is CodeOnly<"slot_unavailable">;
 alias TechnicalFailure = Failure<500, InternalErrorBody> | Failure<503, ServiceUnavailableBody>;
-alias PostRequestFailure = Failure<400, InvalidRequestBody> | Failure<413, RequestBodyTooLargeBody>
-  | Failure<415, UnsupportedMediaTypeBody> | Failure<422, ValidationFailure>;
+alias PostRequestFailure<Error> = Failure<400, InvalidRequestBody> | Failure<413, RequestBodyTooLargeBody>
+  | Failure<415, UnsupportedMediaTypeBody> | Failure<422, ValidationFailure<Error>>;
 
 @route("/api/meeting-types")
 @post
@@ -58,7 +97,7 @@ alias PostRequestFailure = Failure<400, InvalidRequestBody> | Failure<413, Reque
 op createMeetingType(@body body: MeetingTypeInput): {
   @statusCode status: 201;
   @body body: MeetingType;
-} | PostRequestFailure | Failure<409, { code: "duplicate_meeting_type" }>
+} | PostRequestFailure<MeetingTypeFieldError> | Failure<409, DuplicateMeetingTypeBody>
   | TechnicalFailure;
 
 @route("/api/meeting-types")
@@ -89,9 +128,7 @@ model Availability {
 op getMeetingTypeAvailability(@path @minLength(1) meetingTypeId: string): Availability
   | Failure<404, MeetingTypeNotFoundBody> | TechnicalFailure;
 
-model MeetingTypeNotFoundBody {
-  code: "meeting_type_not_found";
-}
+model MeetingTypeNotFoundBody is CodeOnly<"meeting_type_not_found">;
 
 model CreateAppointmentInput {
   meetingTypeId: string;
@@ -121,8 +158,8 @@ model Appointment {
 op createAppointment(@body body: CreateAppointmentInput): {
   @statusCode status: 201;
   @body body: Appointment;
-} | PostRequestFailure | Failure<404, MeetingTypeNotFoundBody>
-  | Failure<409, { code: "slot_unavailable" }> | TechnicalFailure;
+} | PostRequestFailure<AppointmentFieldError> | Failure<404, MeetingTypeNotFoundBody>
+  | Failure<409, SlotUnavailableBody> | TechnicalFailure;
 
 model UpcomingAppointment {
   ...Appointment;

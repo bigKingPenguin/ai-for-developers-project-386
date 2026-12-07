@@ -52,7 +52,7 @@ func TestCreateMeetingTypeTextExamples(t *testing.T) {
 				t.Fatalf("Content-Type: %q", w.Header().Get("Content-Type"))
 			}
 			if e.Error != "" {
-				var failure generated.ValidationFailure
+				var failure generated.CreateMeetingType422JSONResponse
 				if err := json.Unmarshal(w.Body.Bytes(), &failure); err != nil {
 					t.Fatal(err)
 				}

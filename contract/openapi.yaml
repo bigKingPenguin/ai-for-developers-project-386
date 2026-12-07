@@ -32,14 +32,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - slot_unavailable
-                required:
-                  - code
+                $ref: '#/components/schemas/SlotUnavailableBody'
         '413':
           description: Client error
           content:
@@ -57,7 +50,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationFailure'
+                type: object
+                required:
+                  - code
+                  - fields
+                properties:
+                  code:
+                    $ref: '#/components/schemas/ValidationFailureCode'
+                  fields:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AppointmentFieldError'
+                    minItems: 1
         '500':
           description: Server error
           content:
@@ -123,14 +127,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - duplicate_meeting_type
-                required:
-                  - code
+                $ref: '#/components/schemas/DuplicateMeetingTypeBody'
         '413':
           description: Client error
           content:
@@ -148,7 +145,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationFailure'
+                type: object
+                required:
+                  - code
+                  - fields
+                properties:
+                  code:
+                    $ref: '#/components/schemas/ValidationFailureCode'
+                  fields:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MeetingTypeFieldError'
+                    minItems: 1
         '500':
           description: Server error
           content:
@@ -255,6 +263,96 @@ components:
           type: string
         guestEmail:
           type: string
+    AppointmentFieldError:
+      anyOf:
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - meetingTypeId
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - date
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - invalid_date
+                - non_working_day
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - start
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - invalid_time
+                - invalid_start
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - guestName
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - too_long
+                - must_be_single_line
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - guestEmail
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - invalid_email
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+      x-go-type: FieldError
     Availability:
       type: object
       required:
@@ -302,8 +400,17 @@ components:
         guestEmail:
           type: string
           description: Trim leading and trailing Unicode whitespace, then require one syntactically valid email address.
-      additionalProperties:
-        not: {}
+      additionalProperties: false
+    DuplicateMeetingTypeBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - duplicate_meeting_type
+      additionalProperties: false
     FieldError:
       type: object
       required:
@@ -328,12 +435,12 @@ components:
             - invalid_type
             - too_long
             - must_be_single_line
-            - unsupported_duration
-            - invalid_email
             - invalid_date
             - non_working_day
             - invalid_time
             - invalid_start
+            - unsupported_duration
+            - invalid_email
     InternalErrorBody:
       type: object
       required:
@@ -343,6 +450,7 @@ components:
           type: string
           enum:
             - internal_error
+      additionalProperties: false
     InvalidRequestBody:
       type: object
       required:
@@ -352,6 +460,7 @@ components:
           type: string
           enum:
             - invalid_request
+      additionalProperties: false
     MeetingType:
       type: object
       required:
@@ -373,6 +482,61 @@ components:
             - 15
             - 30
             - 60
+    MeetingTypeFieldError:
+      anyOf:
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - title
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - too_long
+                - must_be_single_line
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - description
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - too_long
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+        - type: object
+          required:
+            - field
+            - code
+          properties:
+            field:
+              type: string
+              enum:
+                - durationMinutes
+            code:
+              type: string
+              enum:
+                - required
+                - invalid_type
+                - unsupported_duration
+          allOf:
+            - $ref: '#/components/schemas/FieldError'
+      x-go-type: FieldError
     MeetingTypeInput:
       type: object
       required:
@@ -393,8 +557,7 @@ components:
             - 30
             - 60
           x-go-type: json.Number
-      additionalProperties:
-        not: {}
+      additionalProperties: false
     MeetingTypeNotFoundBody:
       type: object
       required:
@@ -404,6 +567,7 @@ components:
           type: string
           enum:
             - meeting_type_not_found
+      additionalProperties: false
     MoscowTime:
       type: string
       pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
@@ -416,6 +580,7 @@ components:
           type: string
           enum:
             - request_body_too_large
+      additionalProperties: false
     ServiceUnavailableBody:
       type: object
       required:
@@ -425,6 +590,7 @@ components:
           type: string
           enum:
             - service_unavailable
+      additionalProperties: false
     Slot:
       type: object
       required:
@@ -435,6 +601,16 @@ components:
           $ref: '#/components/schemas/MoscowTime'
         end:
           $ref: '#/components/schemas/MoscowTime'
+    SlotUnavailableBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - slot_unavailable
+      additionalProperties: false
     UnsupportedMediaTypeBody:
       type: object
       required:
@@ -444,6 +620,7 @@ components:
           type: string
           enum:
             - unsupported_media_type
+      additionalProperties: false
     UpcomingAppointment:
       type: object
       required:
@@ -474,18 +651,7 @@ components:
           type: string
         isCurrent:
           type: boolean
-    ValidationFailure:
-      type: object
-      required:
-        - code
-        - fields
-      properties:
-        code:
-          type: string
-          enum:
-            - validation_failed
-        fields:
-          type: array
-          items:
-            $ref: '#/components/schemas/FieldError'
-          minItems: 1
+    ValidationFailureCode:
+      type: string
+      enum:
+        - validation_failed

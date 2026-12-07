@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@hey-api/openapi-ts'
+import { parseDocument } from 'yaml'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const yaml = 'contract/openapi.yaml'
@@ -16,17 +18,17 @@ async function generate(destination) {
   execFileSync(join(root, 'contract/node_modules/.bin/tsp'), [
     'compile', '.', '--output-dir', dirname(spec),
   ], { cwd: join(root, 'contract'), stdio: 'inherit' })
+  // TypeSpec emits Record<never> as `additionalProperties: { not: {} }`.
+  // Use its equivalent boolean spelling so both Hey API and Go see a closed object.
+  const document = parseDocument(await readFile(spec, 'utf8'))
+  for (const [name, schema] of Object.entries(document.toJS().components.schemas)) {
+    if (isDeepStrictEqual(schema.additionalProperties, { not: {} })) {
+      document.setIn(['components', 'schemas', name, 'additionalProperties'], false)
+    }
+  }
+  await writeFile(spec, document.toString({ lineWidth: 0 }))
   await createClient({
     input: spec,
-    parser: { patch: {
-      // TypeSpec 1.18 emits a closed OpenAPI 3.0 object as `not: {}`.
-      // Hey API 0.99 understands its equivalent boolean form.
-      schemas(_name, schema) {
-        const additional = schema.additionalProperties
-        if (additional && Object.keys(additional).length === 1 && additional.not &&
-          Object.keys(additional.not).length === 0) schema.additionalProperties = false
-      },
-    } },
     output: join(destination, sdk),
     logs: { file: false },
     plugins: ['@hey-api/typescript', '@hey-api/sdk', '@hey-api/client-fetch'],
