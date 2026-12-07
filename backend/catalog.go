@@ -23,10 +23,7 @@ func openCalendar(path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 		return nil, err
 	}
-	dsn := url.URL{Scheme: "file", Path: absolute}
-	query := url.Values{"_pragma": {"foreign_keys(ON)", "busy_timeout(5000)"}}
-	dsn.RawQuery = query.Encode()
-	db, err := sql.Open("sqlite", dsn.String())
+	db, err := sql.Open("sqlite", calendarDSN(absolute))
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +46,13 @@ func openCalendar(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	return db, nil
+}
+
+func calendarDSN(absolute string) string {
+	dsn := url.URL{Scheme: "file", Path: absolute}
+	query := url.Values{"_pragma": {"foreign_keys(ON)", "busy_timeout(5000)"}, "_txlock": {"immediate"}}
+	dsn.RawQuery = query.Encode()
+	return dsn.String()
 }
 
 type catalog struct {

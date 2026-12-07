@@ -4,6 +4,26 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type Appointment = {
+    id: string;
+    meetingType: MeetingType;
+    date: string;
+    start: MoscowTime;
+    end: MoscowTime;
+    guestName: string;
+    guestEmail: string;
+};
+
+export type AppointmentFieldError = {
+    field: 'meetingTypeId' | 'date' | 'start' | 'guestName' | 'guestEmail';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'invalid_email' | 'invalid_date' | 'non_working_day' | 'invalid_time' | 'invalid_start';
+};
+
+export type AppointmentValidationError = {
+    code: 'validation_failed';
+    fields: Array<AppointmentFieldError>;
+};
+
 export type Availability = {
     days: [
         AvailabilityDay,
@@ -28,6 +48,20 @@ export type AvailabilityDay = {
     slots: Array<Slot>;
 };
 
+export type CreateAppointmentInput = {
+    meetingTypeId: string;
+    /**
+     * Календарная дата YYYY-MM-DD по Москве.
+     */
+    date: string;
+    /**
+     * Время начала HH:mm по Москве.
+     */
+    start: string;
+    guestName: string;
+    guestEmail: string;
+};
+
 export type InternalErrorBody = {
     code: 'internal_error';
 };
@@ -37,6 +71,10 @@ export type MeetingType = {
     title: string;
     description: string;
     durationMinutes: 15 | 30 | 60;
+};
+
+export type MeetingTypeNotFoundBody = {
+    code: 'meeting_type_not_found';
 };
 
 export type MoscowTime = string;
@@ -49,6 +87,67 @@ export type Slot = {
     start: MoscowTime;
     end: MoscowTime;
 };
+
+export type CreateAppointmentData = {
+    body: CreateAppointmentInput;
+    path?: never;
+    query?: never;
+    url: '/api/appointments';
+};
+
+export type CreateAppointmentErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: {
+        code: 'invalid_request';
+    };
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: MeetingTypeNotFoundBody;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: {
+        code: 'slot_unavailable';
+    };
+    /**
+     * Client error
+     */
+    413: {
+        code: 'request_body_too_large';
+    };
+    /**
+     * Client error
+     */
+    415: {
+        code: 'unsupported_media_type';
+    };
+    /**
+     * Client error
+     */
+    422: AppointmentValidationError;
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type CreateAppointmentError = CreateAppointmentErrors[keyof CreateAppointmentErrors];
+
+export type CreateAppointmentResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Appointment;
+};
+
+export type CreateAppointmentResponse = CreateAppointmentResponses[keyof CreateAppointmentResponses];
 
 export type ListMeetingTypesData = {
     body?: never;
@@ -92,9 +191,7 @@ export type GetMeetingTypeAvailabilityErrors = {
     /**
      * The server cannot find the requested resource.
      */
-    404: {
-        code: 'meeting_type_not_found';
-    };
+    404: MeetingTypeNotFoundBody;
     /**
      * Server error
      */

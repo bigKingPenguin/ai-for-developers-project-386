@@ -1,0 +1,111 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func appointmentServer(t *testing.T, path string) (*sql.DB, *httptest.Server) {
+	t.Helper()
+	db, err := openCalendar(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	now := func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
+	mux := http.NewServeMux()
+	if err := registerAPI(mux, catalog{db: db, now: now}); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return db, server
+}
+
+func appointmentFixture(t *testing.T) (*sql.DB, *httptest.Server) {
+	t.Helper()
+	db, server := appointmentServer(t, filepath.Join(t.TempDir(), "calendar.sqlite"))
+	seedAppointmentTypes(t, db)
+	return db, server
+}
+
+func seedAppointmentTypes(t *testing.T, db *sql.DB) {
+	t.Helper()
+	_, err := db.Exec(`INSERT INTO meeting_types
+		(id, title, description, duration_minutes, title_key, description_key, created_at) VALUES
+		('a','Тип','Час',60,'тип','час',1), ('b','Тип','Полчаса',30,'тип','полчаса',2)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func appointmentBody(typeID, date, start string) string {
+	return fmt.Sprintf(`{"meetingTypeId":%q,"date":%q,"start":%q,"guestName":" Анна ","guestEmail":" anna+work@example.org "}`, typeID, date, start)
+}
+
+type appointmentReply struct {
+	status int
+	body   map[string]any
+}
+
+func postAppointment(client *http.Client, url, mediaType string, body io.Reader) (appointmentReply, error) {
+	req, err := http.NewRequest(http.MethodPost, url+"/api/appointments", body)
+	if err != nil {
+		return appointmentReply{}, err
+	}
+	if mediaType != "" {
+		req.Header.Set("Content-Type", mediaType)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return appointmentReply{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if got := resp.Header.Get("Content-Type"); got != "application/json" {
+		return appointmentReply{}, fmt.Errorf("HTTP %s: Content-Type %q, want application/json", resp.Status, got)
+	}
+	result := appointmentReply{status: resp.StatusCode}
+	err = json.NewDecoder(resp.Body).Decode(&result.body)
+	return result, err
+}
+
+func book(t *testing.T, server *httptest.Server, body string) appointmentReply {
+	t.Helper()
+	result, err := postAppointment(server.Client(), server.URL, "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+func wantAppointmentCount(t *testing.T, db *sql.DB, want int) {
+	t.Helper()
+	var got int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM appointments`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Errorf("appointments: got %d rows, want %d", got, want)
+	}
+}
+
+func TestAppointmentRejectsPartialOverlapAcrossTypes(t *testing.T) {
+	db, server := appointmentFixture(t)
+	first := book(t, server, appointmentBody("a", "2026-12-15", "10:00"))
+	if first.status != 201 {
+		t.Fatalf("first appointment: got %d %v, want 201", first.status, first.body)
+	}
+	second := book(t, server, appointmentBody("b", "2026-12-15", "10:45"))
+	if second.status != 409 || second.body["code"] != "slot_unavailable" {
+		t.Errorf("partial overlap: got %d %v, want 409 slot_unavailable", second.status, second.body)
+	}
+	wantAppointmentCount(t, db, 1)
+}

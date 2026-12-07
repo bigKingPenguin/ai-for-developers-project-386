@@ -4,6 +4,99 @@ info:
   version: 0.0.0
 tags: []
 paths:
+  /api/appointments:
+    post:
+      operationId: createAppointment
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - invalid_request
+                required:
+                  - code
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFoundBody'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - slot_unavailable
+                required:
+                  - code
+        '413':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - request_body_too_large
+                required:
+                  - code
+        '415':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - unsupported_media_type
+                required:
+                  - code
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentValidationError'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorBody'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentInput'
   /api/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -51,14 +144,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - meeting_type_not_found
-                required:
-                  - code
+                $ref: '#/components/schemas/MeetingTypeNotFoundBody'
         '500':
           description: Server error
           content:
@@ -73,6 +159,74 @@ paths:
                 $ref: '#/components/schemas/ServiceUnavailableBody'
 components:
   schemas:
+    Appointment:
+      type: object
+      required:
+        - id
+        - meetingType
+        - date
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          type: string
+          minLength: 1
+        meetingType:
+          $ref: '#/components/schemas/MeetingType'
+        date:
+          type: string
+          format: date
+        start:
+          $ref: '#/components/schemas/MoscowTime'
+        end:
+          $ref: '#/components/schemas/MoscowTime'
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+    AppointmentFieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          enum:
+            - meetingTypeId
+            - date
+            - start
+            - guestName
+            - guestEmail
+        code:
+          type: string
+          enum:
+            - required
+            - invalid_type
+            - too_long
+            - must_be_single_line
+            - invalid_email
+            - invalid_date
+            - non_working_day
+            - invalid_time
+            - invalid_start
+    AppointmentValidationError:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - validation_failed
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppointmentFieldError'
+          minItems: 1
     Availability:
       type: object
       required:
@@ -97,6 +251,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Slot'
+    CreateAppointmentInput:
+      type: object
+      required:
+        - meetingTypeId
+        - date
+        - start
+        - guestName
+        - guestEmail
+      properties:
+        meetingTypeId:
+          type: string
+        date:
+          type: string
+          description: Календарная дата YYYY-MM-DD по Москве.
+        start:
+          type: string
+          description: Время начала HH:mm по Москве.
+        guestName:
+          type: string
+        guestEmail:
+          type: string
     InternalErrorBody:
       type: object
       required:
@@ -127,6 +302,15 @@ components:
             - 15
             - 30
             - 60
+    MeetingTypeNotFoundBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - meeting_type_not_found
     MoscowTime:
       type: string
       pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
