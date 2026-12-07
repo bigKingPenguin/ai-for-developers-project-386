@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { createClient } from '@hey-api/openapi-ts'
+import { parseDocument } from 'yaml'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const yaml = 'contract/openapi.yaml'
@@ -16,6 +18,15 @@ async function generate(destination) {
   execFileSync(join(root, 'contract/node_modules/.bin/tsp'), [
     'compile', '.', '--output-dir', dirname(spec),
   ], { cwd: join(root, 'contract'), stdio: 'inherit' })
+  // TypeSpec emits Record<never> as `additionalProperties: { not: {} }`.
+  // Use its equivalent boolean spelling so both Hey API and Go see a closed object.
+  const document = parseDocument(await readFile(spec, 'utf8'))
+  for (const [name, schema] of Object.entries(document.toJS().components.schemas)) {
+    if (isDeepStrictEqual(schema.additionalProperties, { not: {} })) {
+      document.setIn(['components', 'schemas', name, 'additionalProperties'], false)
+    }
+  }
+  await writeFile(spec, document.toString({ lineWidth: 0 }))
   await createClient({
     input: spec,
     output: join(destination, sdk),

@@ -57,7 +57,12 @@ dir = "frontend"
 run = "node --test tests/catalog.browser.ts"
 
 [tasks.check]
-depends = ["api:check", "lint", "typecheck", "test", "test:focus", "test:catalog"]
+depends = ["api:check", "lint", "typecheck", "test", "test:focus", "test:catalog", "test:booking"]
+
+[tasks."test:booking"]
+depends = ["build"]
+dir = "frontend"
+run = "node --test tests/booking.browser.ts"
 
 [daemons.web]
 run = "exec npm --prefix frontend run dev"

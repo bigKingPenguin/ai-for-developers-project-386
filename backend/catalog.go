@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
 	"modernc.org/sqlite"
@@ -22,10 +23,7 @@ func openCalendar(path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 		return nil, err
 	}
-	dsn := url.URL{Scheme: "file", Path: absolute}
-	query := url.Values{"_pragma": {"foreign_keys(ON)", "busy_timeout(5000)"}}
-	dsn.RawQuery = query.Encode()
-	db, err := sql.Open("sqlite", dsn.String())
+	db, err := sql.Open("sqlite", calendarDSN(absolute))
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +34,13 @@ func openCalendar(path string) (*sql.DB, error) {
 		duration_minutes INTEGER NOT NULL CHECK (duration_minutes IN (15, 30, 60)),
 		created_at INTEGER NOT NULL,
 		UNIQUE (title_key, description_key, duration_minutes)
-	)`)
+	);
+	CREATE TABLE IF NOT EXISTS appointments (
+		id TEXT PRIMARY KEY NOT NULL CHECK (length(id) > 0),
+		meeting_type_id TEXT NOT NULL REFERENCES meeting_types(id),
+		guest_name TEXT NOT NULL, guest_email TEXT NOT NULL,
+		starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL CHECK (ends_at > starts_at)
+	) STRICT`)
 	if err != nil {
 		_ = db.Close()
 		return nil, err
@@ -44,9 +48,19 @@ func openCalendar(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-type catalog struct{ db *sql.DB }
+func calendarDSN(absolute string) string {
+	dsn := url.URL{Scheme: "file", Path: absolute}
+	query := url.Values{"_pragma": {"foreign_keys(ON)", "busy_timeout(5000)"}, "_txlock": {"immediate"}}
+	dsn.RawQuery = query.Encode()
+	return dsn.String()
+}
 
-func (c catalog) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTypesRequestObject) (generated.ListMeetingTypesResponseObject, error) {
+type calendarAPI struct {
+	db  *sql.DB
+	now func() time.Time
+}
+
+func (c calendarAPI) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTypesRequestObject) (generated.ListMeetingTypesResponseObject, error) {
 	rows, err := c.db.QueryContext(ctx, `SELECT id, title, description, duration_minutes
 		FROM meeting_types ORDER BY created_at DESC, id DESC`)
 	if err != nil {
@@ -69,9 +83,13 @@ func (c catalog) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTy
 
 func catalogFailure(err error) generated.ListMeetingTypesResponseObject {
 	log.Printf("read meeting types: %v", err)
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code()&255 == sqlite3.SQLITE_BUSY {
+	if sqliteBusy(err) {
 		return generated.ListMeetingTypes503JSONResponse{Code: generated.ServiceUnavailable}
 	}
 	return generated.ListMeetingTypes500JSONResponse{Code: generated.InternalError}
+}
+
+func sqliteBusy(err error) bool {
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code()&255 == sqlite3.SQLITE_BUSY
 }

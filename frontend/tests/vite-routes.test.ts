@@ -8,9 +8,9 @@ test.each(['dev', 'preview'])('Vite %s отдаёт публичные стра�
 
   try {
     const base = server.resolvedUrls!.local[0]
-    for (const path of ['/', '/book', '/manage', '/b%6Fok', '/bao-dial.svg', '/index', '/assets/']) {
+    for (const path of ['/', '/book', '/manage', '/b%6Fok', '/book/m', '/b%6Fok/a%2Fb/confirm', '/bao-dial.svg', '/index', '/assets/', '/book/m/other', '/book/m/confirm/x']) {
       const response = await fetch(new URL(path, base), { headers: { Accept: 'text/html' }, redirect: 'error' })
-      if (path === '/index' || path === '/assets/') {
+      if (path === '/index' || path === '/assets/' || path.endsWith('/other') || path.endsWith('/x')) {
         expect(response.status, path).toBe(404)
       } else {
         expect(response.status, path).toBe(200)
