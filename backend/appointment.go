@@ -51,6 +51,14 @@ func appointmentFailure(err error) api.CreateAppointmentResponseObject {
 
 func (c catalog) CreateAppointment(ctx context.Context, req api.CreateAppointmentRequestObject) (api.CreateAppointmentResponseObject, error) {
 	input := req.Body
+	switch {
+	case input.MeetingTypeId == "":
+		return invalidAppointment(api.MeetingTypeId, api.Required), nil
+	case input.Date == "":
+		return invalidAppointment(api.Date, api.Required), nil
+	case input.Start == "":
+		return invalidAppointment(api.Start, api.Required), nil
+	}
 	name, email := strings.TrimSpace(input.GuestName), strings.TrimSpace(input.GuestEmail)
 	if invalid := validateContacts(name, email); invalid != nil {
 		return invalid, nil
