@@ -18,6 +18,15 @@ async function generate(destination) {
   ], { cwd: join(root, 'contract'), stdio: 'inherit' })
   await createClient({
     input: spec,
+    parser: { patch: {
+      // TypeSpec 1.18 emits a closed OpenAPI 3.0 object as `not: {}`.
+      // Hey API 0.99 understands its equivalent boolean form.
+      schemas(_name, schema) {
+        const additional = schema.additionalProperties
+        if (additional && Object.keys(additional).length === 1 && additional.not &&
+          Object.keys(additional.not).length === 0) schema.additionalProperties = false
+      },
+    } },
     output: join(destination, sdk),
     logs: { file: false },
     plugins: ['@hey-api/typescript', '@hey-api/sdk', '@hey-api/client-fetch'],

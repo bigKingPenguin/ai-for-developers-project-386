@@ -50,7 +50,6 @@ export type CreateAppointmentInput = {
      * Trim leading and trailing Unicode whitespace, then require one syntactically valid email address.
      */
     guestEmail: string;
-    [key: string]: unknown;
 };
 
 export type FieldError = {
@@ -83,7 +82,6 @@ export type MeetingTypeInput = {
      */
     description: string;
     durationMinutes: 15 | 30 | 60;
-    [key: string]: unknown;
 };
 
 export type MeetingTypeNotFoundBody = {
