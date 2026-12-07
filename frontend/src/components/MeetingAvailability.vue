@@ -6,6 +6,7 @@ import GuestContactForm from './GuestContactForm.vue'
 import { appointmentRecovery, usableAppointment } from '../lib/appointmentResult'
 import type { Contacts, ContactErrors } from '../lib/guestContacts'
 import { isJson } from '../meetingType'
+import { calendarDateMillis, minutesSinceMidnight } from '../lib/calendarTime'
 
 const props = defineProps<{ meetingType: MeetingType }>()
 const emit = defineEmits<{ catalog: [], missing: [] }>()
@@ -93,13 +94,6 @@ async function load() {
   state.value = { status: 'error' }
 }
 
-const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-function minutesSinceMidnight(time: unknown) {
-  if (typeof time !== 'string' || !clockTime.test(time)) return NaN
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
-
 function usableSlot(slot: Slot | null, index: number, slots: Slot[]) {
   if (!slot) return false
   const duration = minutesSinceMidnight(slot.end) - minutesSinceMidnight(slot.start)
@@ -107,10 +101,10 @@ function usableSlot(slot: Slot | null, index: number, slots: Slot[]) {
 }
 
 function usableDay(day: AvailabilityDay | null, index: number, days: AvailabilityDay[]) {
-  if (!day || typeof day.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || !Array.isArray(day.slots)) return false
-  const date = new Date(`${day.date}T00:00:00Z`)
-  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day.date) &&
-    (index === 0 || date.getTime() - Date.parse(days[index - 1].date) === 86_400_000) &&
+  if (!day || !Array.isArray(day.slots)) return false
+  const date = calendarDateMillis(day.date)
+  return Number.isFinite(date) &&
+    (index === 0 || date - Date.parse(days[index - 1].date) === 86_400_000) &&
     day.slots.every(usableSlot)
 }
 

@@ -4,14 +4,18 @@ import { afterEach, expect, test, vi } from 'vitest'
 import App from '../src/App.vue'
 import examples from '../../contract/examples/meeting-type-text.json'
 
-const { list, create } = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }))
-vi.mock('../src/api/generated', () => ({ listMeetingTypes: list, createMeetingType: create }))
+const { list, create, upcoming } = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), upcoming: vi.fn() }))
+vi.mock('../src/api/generated', () => ({ listMeetingTypes: list, createMeetingType: create, listUpcomingAppointments: upcoming }))
 let app: ReturnType<typeof createApp>
 const text = () => document.querySelector('main')!.textContent
 const button = (label: string) => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === label)!
 const input = (field: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`dialog [name="${field}"]`)!
 const success = (data: unknown, status = 200) => ({ response: Response.json(data, { status }), data })
 const item = { id: 'opaque', title: 'Встреча', description: 'Первый разговор', durationMinutes: 30 }
+const appointment = {
+  id: 'first', meetingType: item, date: '2026-12-15', start: '10:30', end: '11:00',
+  guestName: 'Анна', guestEmail: 'anna@example.org', isCurrent: true,
+}
 
 function openManage() {
   history.replaceState(null, '', '/manage')
@@ -39,6 +43,58 @@ function submit() {
 afterEach(() => {
   app.unmount()
   vi.resetAllMocks()
+})
+
+async function openUpcoming() {
+  list.mockResolvedValue(success([]))
+  openManage()
+  await vi.waitFor(() => expect(text()).toContain('Вы ещё не создали ни одного типа встречи'))
+  expect(upcoming).not.toHaveBeenCalled()
+  button('Предстоящие встречи').click()
+  await nextTick()
+}
+
+test('при открытии предстоящих встреч загрузка сменяется пустым списком', async () => {
+  let resolve!: (value: unknown) => void
+  upcoming.mockReturnValue(new Promise(done => { resolve = done }))
+  await openUpcoming()
+  expect(text()).toContain('Загружаем предстоящие встречи…')
+  expect(text()).not.toContain('Предстоящих встреч нет')
+  resolve(success([]))
+  await vi.waitFor(() => expect(text()).toContain('Предстоящих встреч нет'))
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(upcoming).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+  ['сбой сети', new Error()],
+  ['HTML', { data: [], response: new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }) }],
+  ['неожиданный статус', success([], 201)],
+  ['нет массива', success({})],
+  ['неполный тип', success([{ ...appointment, meetingType: { id: 'opaque' } }])],
+  ['нет контакта', success([{ ...appointment, guestEmail: null }])],
+  ['неверная дата', success([{ ...appointment, date: '2026-02-31' }])],
+  ['неверный интервал', success([{ ...appointment, end: '09:00' }])],
+  ['нет статуса встречи', success([{ ...appointment, isCurrent: undefined }])],
+])('%s: ошибка предстоящих встреч, повтор только чтения, видны контакты и «Сейчас»', async (_, result) => {
+  if (result instanceof Error) upcoming.mockRejectedValueOnce(result)
+  else upcoming.mockResolvedValueOnce(result)
+  upcoming.mockResolvedValueOnce(success([
+    appointment, { ...appointment, id: 'second', start: '11:00', end: '11:30', isCurrent: false },
+  ]))
+  await openUpcoming()
+  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить предстоящие встречи'))
+  expect(text()).not.toContain('Предстоящих встреч нет')
+  button('Попробовать снова').click()
+  await vi.waitFor(() => expect(document.querySelectorAll('li')).toHaveLength(2))
+  const [current, future] = document.querySelectorAll('li')
+  for (const value of ['Сейчас', '2026-12-15', '10:30–11:00', item.title, item.description, appointment.guestName, appointment.guestEmail]) {
+    expect(current.textContent).toContain(value)
+  }
+  expect(future.textContent).not.toContain('Сейчас')
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(upcoming).toHaveBeenCalledTimes(2)
+  expect(create).not.toHaveBeenCalled()
 })
 
 test('после создания владелец видит успех; при ошибке списка повторяет лишь GET', async () => {

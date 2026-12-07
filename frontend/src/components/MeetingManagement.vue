@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import MeetingCatalog from './MeetingCatalog.vue'
+import UpcomingAppointments from './UpcomingAppointments.vue'
 import CreateMeetingType from './CreateMeetingType.vue'
 import { Button } from './ui/button'
 
@@ -26,6 +27,6 @@ function created() {
       <MeetingCatalog :key="revision" owner />
       <CreateMeetingType v-if="editing" @close="editing = false" @created="created" />
     </template>
-    <p v-else class="mt-6">Просмотр предстоящих встреч пока недоступен.</p>
+    <UpcomingAppointments v-else />
   </div>
 </template>
