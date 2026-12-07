@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { getMeetingTypeAvailability, type AvailabilityDay, type MeetingType, type Slot } from '../api/generated'
+import { computed, onMounted, ref } from 'vue'
+import { createAppointment, getMeetingTypeAvailability, type Appointment, type CreateAppointmentInput, type AvailabilityDay, type MeetingType, type Slot } from '../api/generated'
 import { Button } from './ui/button'
+import GuestContactForm from './GuestContactForm.vue'
+import { appointmentRecovery, usableAppointment } from '../lib/appointmentResult'
+import type { Contacts, ContactErrors } from '../lib/guestContacts'
+import { isJson } from '../meetingType'
 
 const props = defineProps<{ meetingType: MeetingType }>()
 const emit = defineEmits<{ catalog: [], missing: [] }>()
@@ -9,10 +13,61 @@ type AvailabilityState = { status: 'loading' } | { status: 'error' } | { status:
 const state = ref<AvailabilityState>({ status: 'loading' })
 const selectedDay = ref<AvailabilityDay>()
 const selectedSlot = ref<Slot>()
+const contacts = ref<Contacts>({ guestName: '', guestEmail: '' })
+const contactErrors = ref<ContactErrors>({})
+const notice = ref('')
+const step = ref<'choose' | 'review' | 'pending' | 'unknown' | 'success'>('choose')
+const appointment = ref<Appointment>()
+const displayedType = computed(() => appointment.value?.meetingType ?? props.meetingType)
+const summary = computed(() => appointment.value ?? { ...contacts.value, date: selectedDay.value?.date, ...selectedSlot.value })
+
+async function confirm() {
+  if (step.value !== 'review' || !selectedDay.value || !selectedSlot.value) return
+  step.value = 'pending'
+  try {
+    const body: CreateAppointmentInput = {
+      meetingTypeId: props.meetingType.id, date: selectedDay.value.date, start: selectedSlot.value.start, ...contacts.value,
+    }
+    const { response, data, error } = await createAppointment({ body, redirect: 'error' })
+    if (response?.status === 201 && isJson(response) &&
+      usableAppointment(data, body, selectedSlot.value, props.meetingType.durationMinutes)) {
+      appointment.value = data
+      step.value = 'success'
+      return
+    }
+    if (isJson(response) && response && error) {
+      const recovery = appointmentRecovery(response.status, error)
+      if (recovery?.step === 'catalog') {
+        emit('missing')
+        return
+      }
+      if (recovery) {
+        step.value = 'choose'
+        notice.value = recovery.message
+        contactErrors.value = recovery.errors ?? {}
+        if (recovery.step === 'time') {
+          selectedSlot.value = undefined
+          if (recovery.resetDate) selectedDay.value = undefined
+          await load()
+        }
+        return
+      }
+    }
+  } catch {
+    // Потеря ответа не означает, что записи нет.
+  }
+  step.value = 'unknown'
+}
 
 function chooseDate(day: AvailabilityDay) {
+  notice.value = ''
   selectedDay.value = day
   selectedSlot.value = undefined
+}
+
+function review() {
+  notice.value = ''
+  step.value = 'review'
 }
 
 async function load() {
@@ -22,14 +77,14 @@ async function load() {
       path: { meetingTypeId: props.meetingType.id },
       redirect: 'error',
     })
-    const mediaType = response?.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-    if (response?.status === 404 && mediaType === 'application/json' && error?.code === 'meeting_type_not_found') {
+    if (response?.status === 404 && isJson(response) && error?.code === 'meeting_type_not_found') {
       emit('missing')
       return
     }
-    if (response?.status === 200 && mediaType === 'application/json' &&
+    if (response?.status === 200 && isJson(response) &&
       Array.isArray(data?.days) && data.days.length === 14 && data.days.every(usableDay)) {
       state.value = { status: 'ready', days: data.days }
+      selectedDay.value = data.days.find(day => day.date === selectedDay.value?.date && day.slots.length > 0)
       return
     }
   } catch {
@@ -64,11 +119,24 @@ onMounted(load)
 
 <template>
   <section>
-    <h2 class="text-xl font-semibold whitespace-pre-wrap wrap-anywhere">{{ meetingType.title }}</h2>
-    <p class="whitespace-pre-wrap wrap-anywhere">{{ meetingType.description }}</p>
-    <p>{{ meetingType.durationMinutes }} минут</p>
+    <h2 v-if="step === 'success'" role="status" class="text-xl font-semibold">Вы записаны</h2>
+    <h2 class="text-xl font-semibold whitespace-pre-wrap wrap-anywhere">{{ displayedType.title }}</h2>
+    <p class="whitespace-pre-wrap wrap-anywhere">{{ displayedType.description }}</p>
+    <p>{{ displayedType.durationMinutes }} минут</p>
     <p class="my-4">Часовой пояс: МСК (UTC+3)</p>
-    <p v-if="state.status === 'loading'" role="status">Загружаем доступное время…</p>
+    <p v-if="notice && step === 'choose'" role="alert">{{ notice }}</p>
+    <div v-if="step !== 'choose'" class="grid justify-items-center gap-3 wrap-anywhere">
+      <p v-if="step === 'unknown'" role="alert">Не удалось подтвердить результат бронирования. Возможно, запись уже создана. Обратитесь к владельцу календаря, чтобы уточнить результат.</p>
+      <p>{{ summary.date }}, {{ summary.start }}–{{ summary.end }}</p>
+      <p class="whitespace-pre-wrap">Имя: {{ summary.guestName }}</p>
+      <p>Email: {{ summary.guestEmail }}</p>
+      <template v-if="step === 'review' || step === 'pending'">
+        <Button v-if="step === 'review'" variant="outline" @click="step = 'choose'">Исправить контакты</Button>
+        <p v-else role="status">Подтверждаем бронирование…</p>
+        <Button :disabled="step === 'pending'" @click="confirm">Подтвердить бронирование</Button>
+      </template>
+    </div>
+    <p v-else-if="state.status === 'loading'" role="status">Загружаем доступное время…</p>
     <div v-else-if="state.status === 'error'">
       <p role="alert">Не удалось загрузить доступное время</p>
       <Button class="mt-3" @click="load">Попробовать снова</Button>
@@ -89,8 +157,9 @@ onMounted(load)
             @click="selectedSlot = slot">{{ slot.start }}–{{ slot.end }}</Button>
         </div>
         <p v-if="selectedSlot" role="status">Выбрано: {{ selectedDay.date }}, {{ selectedSlot.start }}–{{ selectedSlot.end }}. Время ещё не забронировано.</p>
+        <GuestContactForm v-if="selectedSlot" v-model="contacts" v-model:errors="contactErrors" @review="review" />
       </template>
     </template>
-    <Button class="mt-4" variant="outline" @click="$emit('catalog')">В каталог</Button>
+    <Button v-if="step !== 'pending'" class="mt-4" variant="outline" @click="$emit('catalog')">В каталог</Button>
   </section>
 </template>
