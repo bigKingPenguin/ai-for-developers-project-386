@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -206,4 +208,121 @@ func TestAppointmentCalendar(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestConcurrentAppointments(t *testing.T) {
+	for _, test := range []struct {
+		startB string
+		count  int
+	}{{"10:45", 1}, {"11:00", 2}} {
+		t.Run(test.startB, func(t *testing.T) {
+			db, server := appointmentFixture(t)
+			var ready sync.WaitGroup
+			start := make(chan struct{})
+			type outcome struct {
+				reply appointmentReply
+				err   error
+			}
+			done := make(chan outcome, 2)
+			for _, body := range []string{
+				appointmentBody("a", "2026-12-15", "10:00"),
+				appointmentBody("b", "2026-12-15", test.startB),
+			} {
+				ready.Add(1)
+				go func() {
+					client := &http.Client{Transport: &http.Transport{}, Timeout: 15 * time.Second}
+					defer client.CloseIdleConnections()
+					ready.Done()
+					<-start
+					reply, err := postAppointment(client, server.URL, "application/json", strings.NewReader(body))
+					done <- outcome{reply, err}
+				}()
+			}
+			ready.Wait()
+			close(start)
+			results := []outcome{<-done, <-done}
+			created := 0
+			for _, result := range results {
+				if result.err != nil {
+					t.Fatal(result.err)
+				}
+				if result.reply.status == 201 {
+					created++
+					var typeID string
+					err := db.QueryRow(`SELECT meeting_type_id FROM appointments WHERE id = ?`, result.reply.body["id"]).Scan(&typeID)
+					mt, ok := result.reply.body["meetingType"].(map[string]any)
+					if err != nil || !ok || mt["id"] != typeID {
+						t.Errorf("stored type %q, err=%v; response %v", typeID, err, result.reply)
+					}
+				} else if result.reply.status != 409 || !reflect.DeepEqual(result.reply.body, map[string]any{"code": "slot_unavailable"}) {
+					t.Errorf("unexpected response: %v", result.reply)
+				}
+			}
+			if created != test.count {
+				t.Errorf("got %d successful POSTs, want %d", created, test.count)
+			}
+			wantAppointmentCount(t, db, test.count)
+		})
+	}
+}
+
+func TestConfirmedAppointmentSurvivesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "calendar.sqlite")
+	db, server := appointmentServer(t, path)
+	seedAppointmentTypes(t, db)
+	reply := book(t, server, appointmentBody("a", "2026-12-15", "10:00"))
+	if reply.status != 201 {
+		t.Fatal(reply)
+	}
+	server.Close()
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, restarted := appointmentServer(t, path)
+	var name, email, title, typeID string
+	var starts, ends int64
+	err := reopened.QueryRow(`SELECT guest_name, guest_email, starts_at, ends_at, m.title, m.id
+		FROM appointments a JOIN meeting_types m ON m.id = a.meeting_type_id WHERE a.id = ?`, reply.body["id"]).
+		Scan(&name, &email, &starts, &ends, &title, &typeID)
+	wantStart := time.Date(2026, 12, 15, 7, 0, 0, 0, time.UTC).Unix()
+	if err != nil || name != "Анна" || email != "anna+work@example.org" || starts != wantStart || ends != wantStart+3600 || title != "Тип" || typeID != "a" {
+		t.Fatalf("reopened row: %s %s %d %d %s %s, error %v", name, email, starts, ends, title, typeID, err)
+	}
+	resp, err := restarted.Client().Get(restarted.URL + "/api/meeting-types/b/availability")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var availability struct {
+		Days []struct {
+			Date  string
+			Slots []struct{ Start, End string }
+		}
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&availability); err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != 200 || len(availability.Days) != 14 || availability.Days[0].Date != "2026-12-15" {
+		t.Fatalf("unexpected availability: HTTP %s, body %v", resp.Status, availability)
+	}
+	slots := availability.Days[0].Slots
+	if slices.ContainsFunc(slots, func(s struct{ Start, End string }) bool { return s.Start < "11:00" }) ||
+		!slices.Contains(slots, struct{ Start, End string }{"11:00", "11:30"}) {
+		t.Fatalf("availability after restart includes an overlapping slot or omits adjacent slot: %v", slots)
+	}
+}
+
+func TestAppointmentFailedCommitIsNotSuccess(t *testing.T) {
+	db, server := appointmentFixture(t)
+	// A deferred foreign key fails only at COMMIT, after the appointment INSERT.
+	_, err := db.Exec(`CREATE TABLE commit_check (ref TEXT REFERENCES meeting_types(id) DEFERRABLE INITIALLY DEFERRED);
+		CREATE TRIGGER check_commit AFTER INSERT ON appointments BEGIN INSERT INTO commit_check VALUES ('missing'); END`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := book(t, server, appointmentBody("a", "2026-12-15", "10:00"))
+	if reply.status != 500 || !reflect.DeepEqual(reply.body, map[string]any{"code": "internal_error"}) {
+		t.Errorf("failed commit: %v", reply)
+	}
+	wantAppointmentCount(t, db, 0)
 }
