@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -70,21 +69,16 @@ func registerAPI(mux *http.ServeMux, handler catalog) error {
 		return err
 	}
 	validate := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
-		ErrorHandlerWithOpts: catalogValidationError,
+		ErrorHandlerWithOpts: apiValidationError,
 	})
-	generated.HandlerWithOptions(generated.NewStrictHandler(handler, nil), generated.StdHTTPServerOptions{
-		BaseRouter:  mux,
-		Middlewares: []generated.MiddlewareFunc{validate},
+	strict := generated.NewStrictHandlerWithOptions(handler, nil, generated.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { invalidRequest(w) },
+		ResponseErrorHandlerFunc: internalError,
+	})
+	generated.HandlerWithOptions(strict, generated.StdHTTPServerOptions{
+		BaseRouter: mux,
+		// Последний middleware оборачивает предыдущие: сначала байты, затем схема.
+		Middlewares: []generated.MiddlewareFunc{validate, checkPostBody(spec)},
 	})
 	return nil
-}
-
-// The generated router already matched this GET. A disagreement
-// with its embedded schema is an internal error, not a missing meeting type.
-func catalogValidationError(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-	log.Printf("validate catalog request: %v", err)
-	response := generated.ListMeetingTypes500JSONResponse{Code: generated.InternalError}
-	if err := response.VisitListMeetingTypesResponse(w); err != nil {
-		log.Printf("write catalog error: %v", err)
-	}
 }

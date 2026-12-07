@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"log"
@@ -10,9 +9,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	api "github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
+	"github.com/google/uuid"
 	openapitypes "github.com/oapi-codegen/runtime/types"
 )
 
@@ -22,13 +21,10 @@ const domainLabel = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 var guestAddress = regexp.MustCompile("^" + emailAtom + "(?:\\." + emailAtom + ")*@" + domainLabel + "(?:\\." + domainLabel + ")*$")
 
 func validateContacts(name, email string) api.CreateAppointmentResponseObject {
+	if field := invalidText(api.GuestName, name, 100); field != nil {
+		return api.CreateAppointment422JSONResponse(validationFailed(*field))
+	}
 	switch {
-	case name == "":
-		return invalidAppointment(api.GuestName, api.Required)
-	case utf8.RuneCountInString(name) > 100:
-		return invalidAppointment(api.GuestName, api.TooLong)
-	case strings.ContainsAny(name, "\r\n\v\f\u0085\u2028\u2029"):
-		return invalidAppointment(api.GuestName, api.MustBeSingleLine)
 	case email == "":
 		return invalidAppointment(api.GuestEmail, api.Required)
 	case !guestAddress.MatchString(email):
@@ -37,8 +33,8 @@ func validateContacts(name, email string) api.CreateAppointmentResponseObject {
 	return nil
 }
 
-func invalidAppointment(field api.AppointmentFieldErrorField, code api.AppointmentFieldErrorCode) api.CreateAppointment422JSONResponse {
-	return api.CreateAppointment422JSONResponse{Code: api.ValidationFailed, Fields: []api.AppointmentFieldError{{Field: field, Code: code}}}
+func invalidAppointment(field api.FieldErrorField, code api.FieldErrorCode) api.CreateAppointment422JSONResponse {
+	return api.CreateAppointment422JSONResponse(validationFailed(api.FieldError{Field: field, Code: code}))
 }
 
 func appointmentFailure(err error) api.CreateAppointmentResponseObject {
@@ -108,7 +104,7 @@ func (c catalog) CreateAppointment(ctx context.Context, req api.CreateAppointmen
 		return api.CreateAppointment409JSONResponse{Code: api.SlotUnavailable}, nil
 	}
 	result := api.CreateAppointment201JSONResponse{
-		Id: rand.Text(), MeetingType: mt, Date: openapitypes.Date{Time: date}, Start: input.Start, End: end.Format("15:04"),
+		Id: uuid.NewString(), MeetingType: mt, Date: openapitypes.Date{Time: date}, Start: input.Start, End: end.Format("15:04"),
 		GuestName: name, GuestEmail: email,
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO appointments (id, meeting_type_id, guest_name, guest_email, starts_at, ends_at)

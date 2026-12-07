@@ -14,16 +14,6 @@ export type Appointment = {
     guestEmail: string;
 };
 
-export type AppointmentFieldError = {
-    field: 'meetingTypeId' | 'date' | 'start' | 'guestName' | 'guestEmail';
-    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'invalid_email' | 'invalid_date' | 'non_working_day' | 'invalid_time' | 'invalid_start';
-};
-
-export type AppointmentValidationError = {
-    code: 'validation_failed';
-    fields: Array<AppointmentFieldError>;
-};
-
 export type Availability = {
     days: [
         AvailabilityDay,
@@ -50,20 +40,24 @@ export type AvailabilityDay = {
 
 export type CreateAppointmentInput = {
     meetingTypeId: string;
-    /**
-     * Календарная дата YYYY-MM-DD по Москве.
-     */
     date: string;
-    /**
-     * Время начала HH:mm по Москве.
-     */
-    start: string;
+    start: MoscowTime;
     guestName: string;
     guestEmail: string;
+    [key: string]: unknown;
+};
+
+export type FieldError = {
+    field: 'title' | 'description' | 'durationMinutes' | 'meetingTypeId' | 'date' | 'start' | 'guestName' | 'guestEmail';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'unsupported_duration' | 'invalid_email' | 'invalid_date' | 'non_working_day' | 'invalid_time' | 'invalid_start';
 };
 
 export type InternalErrorBody = {
     code: 'internal_error';
+};
+
+export type InvalidRequestBody = {
+    code: 'invalid_request';
 };
 
 export type MeetingType = {
@@ -73,11 +67,22 @@ export type MeetingType = {
     durationMinutes: 15 | 30 | 60;
 };
 
+export type MeetingTypeInput = {
+    title: string;
+    description: string;
+    durationMinutes: 15 | 30 | 60;
+    [key: string]: unknown;
+};
+
 export type MeetingTypeNotFoundBody = {
     code: 'meeting_type_not_found';
 };
 
 export type MoscowTime = string;
+
+export type RequestBodyTooLargeBody = {
+    code: 'request_body_too_large';
+};
 
 export type ServiceUnavailableBody = {
     code: 'service_unavailable';
@@ -86,6 +91,15 @@ export type ServiceUnavailableBody = {
 export type Slot = {
     start: MoscowTime;
     end: MoscowTime;
+};
+
+export type UnsupportedMediaTypeBody = {
+    code: 'unsupported_media_type';
+};
+
+export type ValidationFailure = {
+    code: 'validation_failed';
+    fields: Array<FieldError>;
 };
 
 export type CreateAppointmentData = {
@@ -99,9 +113,7 @@ export type CreateAppointmentErrors = {
     /**
      * The server could not understand the request due to invalid syntax.
      */
-    400: {
-        code: 'invalid_request';
-    };
+    400: InvalidRequestBody;
     /**
      * The server cannot find the requested resource.
      */
@@ -115,19 +127,15 @@ export type CreateAppointmentErrors = {
     /**
      * Client error
      */
-    413: {
-        code: 'request_body_too_large';
-    };
+    413: RequestBodyTooLargeBody;
     /**
      * Client error
      */
-    415: {
-        code: 'unsupported_media_type';
-    };
+    415: UnsupportedMediaTypeBody;
     /**
      * Client error
      */
-    422: AppointmentValidationError;
+    422: ValidationFailure;
     /**
      * Server error
      */
@@ -177,6 +185,57 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type CreateMeetingTypeData = {
+    body: MeetingTypeInput;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: InvalidRequestBody;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: {
+        code: 'duplicate_meeting_type';
+    };
+    /**
+     * Client error
+     */
+    413: RequestBodyTooLargeBody;
+    /**
+     * Client error
+     */
+    415: UnsupportedMediaTypeBody;
+    /**
+     * Client error
+     */
+    422: ValidationFailure;
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
 
 export type GetMeetingTypeAvailabilityData = {
     body?: never;

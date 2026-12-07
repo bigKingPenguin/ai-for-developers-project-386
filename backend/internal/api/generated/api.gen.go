@@ -10,6 +10,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,21 +22,22 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// Defines values for AppointmentFieldErrorCode.
+// Defines values for FieldErrorCode.
 const (
-	InvalidDate      AppointmentFieldErrorCode = "invalid_date"
-	InvalidEmail     AppointmentFieldErrorCode = "invalid_email"
-	InvalidStart     AppointmentFieldErrorCode = "invalid_start"
-	InvalidTime      AppointmentFieldErrorCode = "invalid_time"
-	InvalidType      AppointmentFieldErrorCode = "invalid_type"
-	MustBeSingleLine AppointmentFieldErrorCode = "must_be_single_line"
-	NonWorkingDay    AppointmentFieldErrorCode = "non_working_day"
-	Required         AppointmentFieldErrorCode = "required"
-	TooLong          AppointmentFieldErrorCode = "too_long"
+	InvalidDate         FieldErrorCode = "invalid_date"
+	InvalidEmail        FieldErrorCode = "invalid_email"
+	InvalidStart        FieldErrorCode = "invalid_start"
+	InvalidTime         FieldErrorCode = "invalid_time"
+	InvalidType         FieldErrorCode = "invalid_type"
+	MustBeSingleLine    FieldErrorCode = "must_be_single_line"
+	NonWorkingDay       FieldErrorCode = "non_working_day"
+	Required            FieldErrorCode = "required"
+	TooLong             FieldErrorCode = "too_long"
+	UnsupportedDuration FieldErrorCode = "unsupported_duration"
 )
 
-// Valid indicates whether the value is a known member of the AppointmentFieldErrorCode enum.
-func (e AppointmentFieldErrorCode) Valid() bool {
+// Valid indicates whether the value is a known member of the FieldErrorCode enum.
+func (e FieldErrorCode) Valid() bool {
 	switch e {
 	case InvalidDate:
 		return true
@@ -55,24 +57,33 @@ func (e AppointmentFieldErrorCode) Valid() bool {
 		return true
 	case TooLong:
 		return true
+	case UnsupportedDuration:
+		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for AppointmentFieldErrorField.
+// Defines values for FieldErrorField.
 const (
-	Date          AppointmentFieldErrorField = "date"
-	GuestEmail    AppointmentFieldErrorField = "guestEmail"
-	GuestName     AppointmentFieldErrorField = "guestName"
-	MeetingTypeId AppointmentFieldErrorField = "meetingTypeId"
-	Start         AppointmentFieldErrorField = "start"
+	Date            FieldErrorField = "date"
+	Description     FieldErrorField = "description"
+	DurationMinutes FieldErrorField = "durationMinutes"
+	GuestEmail      FieldErrorField = "guestEmail"
+	GuestName       FieldErrorField = "guestName"
+	MeetingTypeId   FieldErrorField = "meetingTypeId"
+	Start           FieldErrorField = "start"
+	Title           FieldErrorField = "title"
 )
 
-// Valid indicates whether the value is a known member of the AppointmentFieldErrorField enum.
-func (e AppointmentFieldErrorField) Valid() bool {
+// Valid indicates whether the value is a known member of the FieldErrorField enum.
+func (e FieldErrorField) Valid() bool {
 	switch e {
 	case Date:
+		return true
+	case Description:
+		return true
+	case DurationMinutes:
 		return true
 	case GuestEmail:
 		return true
@@ -82,20 +93,7 @@ func (e AppointmentFieldErrorField) Valid() bool {
 		return true
 	case Start:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AppointmentValidationErrorCode.
-const (
-	ValidationFailed AppointmentValidationErrorCode = "validation_failed"
-)
-
-// Valid indicates whether the value is a known member of the AppointmentValidationErrorCode enum.
-func (e AppointmentValidationErrorCode) Valid() bool {
-	switch e {
-	case ValidationFailed:
+	case Title:
 		return true
 	default:
 		return false
@@ -111,6 +109,21 @@ const (
 func (e InternalErrorBodyCode) Valid() bool {
 	switch e {
 	case InternalError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvalidRequestBodyCode.
+const (
+	InvalidRequest InvalidRequestBodyCode = "invalid_request"
+)
+
+// Valid indicates whether the value is a known member of the InvalidRequestBodyCode enum.
+func (e InvalidRequestBodyCode) Valid() bool {
+	switch e {
+	case InvalidRequest:
 		return true
 	default:
 		return false
@@ -153,6 +166,21 @@ func (e MeetingTypeNotFoundBodyCode) Valid() bool {
 	}
 }
 
+// Defines values for RequestBodyTooLargeBodyCode.
+const (
+	RequestBodyTooLarge RequestBodyTooLargeBodyCode = "request_body_too_large"
+)
+
+// Valid indicates whether the value is a known member of the RequestBodyTooLargeBodyCode enum.
+func (e RequestBodyTooLargeBodyCode) Valid() bool {
+	switch e {
+	case RequestBodyTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceUnavailableBodyCode.
 const (
 	ServiceUnavailable ServiceUnavailableBodyCode = "service_unavailable"
@@ -168,15 +196,30 @@ func (e ServiceUnavailableBodyCode) Valid() bool {
 	}
 }
 
-// Defines values for CreateAppointment400JSONResponseBodyCode.
+// Defines values for UnsupportedMediaTypeBodyCode.
 const (
-	InvalidRequest CreateAppointment400JSONResponseBodyCode = "invalid_request"
+	UnsupportedMediaType UnsupportedMediaTypeBodyCode = "unsupported_media_type"
 )
 
-// Valid indicates whether the value is a known member of the CreateAppointment400JSONResponseBodyCode enum.
-func (e CreateAppointment400JSONResponseBodyCode) Valid() bool {
+// Valid indicates whether the value is a known member of the UnsupportedMediaTypeBodyCode enum.
+func (e UnsupportedMediaTypeBodyCode) Valid() bool {
 	switch e {
-	case InvalidRequest:
+	case UnsupportedMediaType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ValidationFailureCode.
+const (
+	ValidationFailed ValidationFailureCode = "validation_failed"
+)
+
+// Valid indicates whether the value is a known member of the ValidationFailureCode enum.
+func (e ValidationFailureCode) Valid() bool {
+	switch e {
+	case ValidationFailed:
 		return true
 	default:
 		return false
@@ -198,30 +241,15 @@ func (e CreateAppointment409JSONResponseBodyCode) Valid() bool {
 	}
 }
 
-// Defines values for CreateAppointment413JSONResponseBodyCode.
+// Defines values for CreateMeetingType409JSONResponseBodyCode.
 const (
-	RequestBodyTooLarge CreateAppointment413JSONResponseBodyCode = "request_body_too_large"
+	DuplicateMeetingType CreateMeetingType409JSONResponseBodyCode = "duplicate_meeting_type"
 )
 
-// Valid indicates whether the value is a known member of the CreateAppointment413JSONResponseBodyCode enum.
-func (e CreateAppointment413JSONResponseBodyCode) Valid() bool {
+// Valid indicates whether the value is a known member of the CreateMeetingType409JSONResponseBodyCode enum.
+func (e CreateMeetingType409JSONResponseBodyCode) Valid() bool {
 	switch e {
-	case RequestBodyTooLarge:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CreateAppointment415JSONResponseBodyCode.
-const (
-	UnsupportedMediaType CreateAppointment415JSONResponseBodyCode = "unsupported_media_type"
-)
-
-// Valid indicates whether the value is a known member of the CreateAppointment415JSONResponseBodyCode enum.
-func (e CreateAppointment415JSONResponseBodyCode) Valid() bool {
-	switch e {
-	case UnsupportedMediaType:
+	case DuplicateMeetingType:
 		return true
 	default:
 		return false
@@ -239,27 +267,6 @@ type Appointment struct {
 	Start       MoscowTime         `json:"start"`
 }
 
-// AppointmentFieldError defines model for AppointmentFieldError.
-type AppointmentFieldError struct {
-	Code  AppointmentFieldErrorCode  `json:"code"`
-	Field AppointmentFieldErrorField `json:"field"`
-}
-
-// AppointmentFieldErrorCode defines model for AppointmentFieldError.Code.
-type AppointmentFieldErrorCode string
-
-// AppointmentFieldErrorField defines model for AppointmentFieldError.Field.
-type AppointmentFieldErrorField string
-
-// AppointmentValidationError defines model for AppointmentValidationError.
-type AppointmentValidationError struct {
-	Code   AppointmentValidationErrorCode `json:"code"`
-	Fields []AppointmentFieldError        `json:"fields"`
-}
-
-// AppointmentValidationErrorCode defines model for AppointmentValidationError.Code.
-type AppointmentValidationErrorCode string
-
 // Availability defines model for Availability.
 type Availability struct {
 	Days []AvailabilityDay `json:"days"`
@@ -273,15 +280,25 @@ type AvailabilityDay struct {
 
 // CreateAppointmentInput defines model for CreateAppointmentInput.
 type CreateAppointmentInput struct {
-	// Date Календарная дата YYYY-MM-DD по Москве.
-	Date          string `json:"date"`
-	GuestEmail    string `json:"guestEmail"`
-	GuestName     string `json:"guestName"`
-	MeetingTypeId string `json:"meetingTypeId"`
-
-	// Start Время начала HH:mm по Москве.
-	Start string `json:"start"`
+	Date                 string         `json:"date"`
+	GuestEmail           string         `json:"guestEmail"`
+	GuestName            string         `json:"guestName"`
+	MeetingTypeId        string         `json:"meetingTypeId"`
+	Start                MoscowTime     `json:"start"`
+	AdditionalProperties map[string]any `json:"-"`
 }
+
+// FieldError defines model for FieldError.
+type FieldError struct {
+	Code  FieldErrorCode  `json:"code"`
+	Field FieldErrorField `json:"field"`
+}
+
+// FieldErrorCode defines model for FieldError.Code.
+type FieldErrorCode string
+
+// FieldErrorField defines model for FieldError.Field.
+type FieldErrorField string
 
 // InternalErrorBody defines model for InternalErrorBody.
 type InternalErrorBody struct {
@@ -290,6 +307,14 @@ type InternalErrorBody struct {
 
 // InternalErrorBodyCode defines model for InternalErrorBody.Code.
 type InternalErrorBodyCode string
+
+// InvalidRequestBody defines model for InvalidRequestBody.
+type InvalidRequestBody struct {
+	Code InvalidRequestBodyCode `json:"code"`
+}
+
+// InvalidRequestBodyCode defines model for InvalidRequestBody.Code.
+type InvalidRequestBodyCode string
 
 // MeetingType defines model for MeetingType.
 type MeetingType struct {
@@ -302,6 +327,14 @@ type MeetingType struct {
 // MeetingTypeDurationMinutes defines model for MeetingType.DurationMinutes.
 type MeetingTypeDurationMinutes float32
 
+// MeetingTypeInput defines model for MeetingTypeInput.
+type MeetingTypeInput struct {
+	Description          string         `json:"description"`
+	DurationMinutes      json.Number    `json:"durationMinutes"`
+	Title                string         `json:"title"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
 // MeetingTypeNotFoundBody defines model for MeetingTypeNotFoundBody.
 type MeetingTypeNotFoundBody struct {
 	Code MeetingTypeNotFoundBodyCode `json:"code"`
@@ -312,6 +345,14 @@ type MeetingTypeNotFoundBodyCode string
 
 // MoscowTime defines model for MoscowTime.
 type MoscowTime = string
+
+// RequestBodyTooLargeBody defines model for RequestBodyTooLargeBody.
+type RequestBodyTooLargeBody struct {
+	Code RequestBodyTooLargeBodyCode `json:"code"`
+}
+
+// RequestBodyTooLargeBodyCode defines model for RequestBodyTooLargeBody.Code.
+type RequestBodyTooLargeBodyCode string
 
 // ServiceUnavailableBody defines model for ServiceUnavailableBody.
 type ServiceUnavailableBody struct {
@@ -327,20 +368,244 @@ type Slot struct {
 	Start MoscowTime `json:"start"`
 }
 
-// CreateAppointment400JSONResponseBodyCode defines model for CreateAppointment400JSONResponseBody.Code.
-type CreateAppointment400JSONResponseBodyCode string
+// UnsupportedMediaTypeBody defines model for UnsupportedMediaTypeBody.
+type UnsupportedMediaTypeBody struct {
+	Code UnsupportedMediaTypeBodyCode `json:"code"`
+}
+
+// UnsupportedMediaTypeBodyCode defines model for UnsupportedMediaTypeBody.Code.
+type UnsupportedMediaTypeBodyCode string
+
+// ValidationFailure defines model for ValidationFailure.
+type ValidationFailure struct {
+	Code   ValidationFailureCode `json:"code"`
+	Fields []FieldError          `json:"fields"`
+}
+
+// ValidationFailureCode defines model for ValidationFailure.Code.
+type ValidationFailureCode string
 
 // CreateAppointment409JSONResponseBodyCode defines model for CreateAppointment409JSONResponseBody.Code.
 type CreateAppointment409JSONResponseBodyCode string
 
-// CreateAppointment413JSONResponseBodyCode defines model for CreateAppointment413JSONResponseBody.Code.
-type CreateAppointment413JSONResponseBodyCode string
-
-// CreateAppointment415JSONResponseBodyCode defines model for CreateAppointment415JSONResponseBody.Code.
-type CreateAppointment415JSONResponseBodyCode string
+// CreateMeetingType409JSONResponseBodyCode defines model for CreateMeetingType409JSONResponseBody.Code.
+type CreateMeetingType409JSONResponseBodyCode string
 
 // CreateAppointmentJSONRequestBody defines body for CreateAppointment for application/json ContentType.
 type CreateAppointmentJSONRequestBody = CreateAppointmentInput
+
+// CreateMeetingTypeJSONRequestBody defines body for CreateMeetingType for application/json ContentType.
+type CreateMeetingTypeJSONRequestBody = MeetingTypeInput
+
+// Getter for additional properties for CreateAppointmentInput. Returns the specified
+// element and whether it was found
+func (a CreateAppointmentInput) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for CreateAppointmentInput
+func (a *CreateAppointmentInput) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for CreateAppointmentInput to handle AdditionalProperties
+func (a *CreateAppointmentInput) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["date"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Date)
+		if err != nil {
+			return fmt.Errorf("error reading 'date': %w", err)
+		}
+		delete(object, "date")
+	}
+
+	if raw, found := object["guestEmail"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.GuestEmail)
+		if err != nil {
+			return fmt.Errorf("error reading 'guestEmail': %w", err)
+		}
+		delete(object, "guestEmail")
+	}
+
+	if raw, found := object["guestName"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.GuestName)
+		if err != nil {
+			return fmt.Errorf("error reading 'guestName': %w", err)
+		}
+		delete(object, "guestName")
+	}
+
+	if raw, found := object["meetingTypeId"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.MeetingTypeId)
+		if err != nil {
+			return fmt.Errorf("error reading 'meetingTypeId': %w", err)
+		}
+		delete(object, "meetingTypeId")
+	}
+
+	if raw, found := object["start"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Start)
+		if err != nil {
+			return fmt.Errorf("error reading 'start': %w", err)
+		}
+		delete(object, "start")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for CreateAppointmentInput to handle AdditionalProperties
+func (a CreateAppointmentInput) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["date"], err = runtime.JSONMarshal(a.Date)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'date': %w", err)
+	}
+
+	object["guestEmail"], err = runtime.JSONMarshal(a.GuestEmail)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'guestEmail': %w", err)
+	}
+
+	object["guestName"], err = runtime.JSONMarshal(a.GuestName)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'guestName': %w", err)
+	}
+
+	object["meetingTypeId"], err = runtime.JSONMarshal(a.MeetingTypeId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'meetingTypeId': %w", err)
+	}
+
+	object["start"], err = runtime.JSONMarshal(a.Start)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'start': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for MeetingTypeInput. Returns the specified
+// element and whether it was found
+func (a MeetingTypeInput) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for MeetingTypeInput
+func (a *MeetingTypeInput) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for MeetingTypeInput to handle AdditionalProperties
+func (a *MeetingTypeInput) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["description"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Description)
+		if err != nil {
+			return fmt.Errorf("error reading 'description': %w", err)
+		}
+		delete(object, "description")
+	}
+
+	if raw, found := object["durationMinutes"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DurationMinutes)
+		if err != nil {
+			return fmt.Errorf("error reading 'durationMinutes': %w", err)
+		}
+		delete(object, "durationMinutes")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for MeetingTypeInput to handle AdditionalProperties
+func (a MeetingTypeInput) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["description"], err = runtime.JSONMarshal(a.Description)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'description': %w", err)
+	}
+
+	object["durationMinutes"], err = runtime.JSONMarshal(a.DurationMinutes)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'durationMinutes': %w", err)
+	}
+
+	object["title"], err = runtime.JSONMarshal(a.Title)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -350,6 +615,9 @@ type ServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
+
+	// (POST /api/meeting-types)
+	CreateMeetingType(w http.ResponseWriter, r *http.Request)
 
 	// (GET /api/meeting-types/{meetingTypeId}/availability)
 	GetMeetingTypeAvailability(w http.ResponseWriter, r *http.Request, meetingTypeId string)
@@ -383,6 +651,20 @@ func (siw *ServerInterfaceWrapper) ListMeetingTypes(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMeetingTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMeetingType operation middleware
+func (siw *ServerInterfaceWrapper) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMeetingType(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -540,6 +822,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/appointments", wrapper.CreateAppointment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/meeting-types", wrapper.CreateMeetingType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types/{meetingTypeId}/availability", wrapper.GetMeetingTypeAvailability)
 
 	return m
@@ -567,9 +850,7 @@ func (response CreateAppointment201JSONResponse) VisitCreateAppointmentResponse(
 	return err
 }
 
-type CreateAppointment400JSONResponse struct {
-	Code CreateAppointment400JSONResponseBodyCode `json:"code"`
-}
+type CreateAppointment400JSONResponse InvalidRequestBody
 
 func (response CreateAppointment400JSONResponse) VisitCreateAppointmentResponse(w http.ResponseWriter) error {
 
@@ -613,9 +894,7 @@ func (response CreateAppointment409JSONResponse) VisitCreateAppointmentResponse(
 	return err
 }
 
-type CreateAppointment413JSONResponse struct {
-	Code CreateAppointment413JSONResponseBodyCode `json:"code"`
-}
+type CreateAppointment413JSONResponse RequestBodyTooLargeBody
 
 func (response CreateAppointment413JSONResponse) VisitCreateAppointmentResponse(w http.ResponseWriter) error {
 
@@ -629,9 +908,7 @@ func (response CreateAppointment413JSONResponse) VisitCreateAppointmentResponse(
 	return err
 }
 
-type CreateAppointment415JSONResponse struct {
-	Code CreateAppointment415JSONResponseBodyCode `json:"code"`
-}
+type CreateAppointment415JSONResponse UnsupportedMediaTypeBody
 
 func (response CreateAppointment415JSONResponse) VisitCreateAppointmentResponse(w http.ResponseWriter) error {
 
@@ -645,7 +922,7 @@ func (response CreateAppointment415JSONResponse) VisitCreateAppointmentResponse(
 	return err
 }
 
-type CreateAppointment422JSONResponse AppointmentValidationError
+type CreateAppointment422JSONResponse ValidationFailure
 
 func (response CreateAppointment422JSONResponse) VisitCreateAppointmentResponse(w http.ResponseWriter) error {
 
@@ -736,6 +1013,128 @@ func (response ListMeetingTypes503JSONResponse) VisitListMeetingTypesResponse(w 
 	return err
 }
 
+type CreateMeetingTypeRequestObject struct {
+	Body *CreateMeetingTypeJSONRequestBody
+}
+
+type CreateMeetingTypeResponseObject interface {
+	VisitCreateMeetingTypeResponse(w http.ResponseWriter) error
+}
+
+type CreateMeetingType201JSONResponse MeetingType
+
+func (response CreateMeetingType201JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType400JSONResponse InvalidRequestBody
+
+func (response CreateMeetingType400JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType409JSONResponse struct {
+	Code CreateMeetingType409JSONResponseBodyCode `json:"code"`
+}
+
+func (response CreateMeetingType409JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType413JSONResponse RequestBodyTooLargeBody
+
+func (response CreateMeetingType413JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType415JSONResponse UnsupportedMediaTypeBody
+
+func (response CreateMeetingType415JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType422JSONResponse ValidationFailure
+
+func (response CreateMeetingType422JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType500JSONResponse InternalErrorBody
+
+func (response CreateMeetingType500JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType503JSONResponse ServiceUnavailableBody
+
+func (response CreateMeetingType503JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeetingTypeAvailabilityRequestObject struct {
 	MeetingTypeId string `json:"meetingTypeId"`
 }
@@ -808,6 +1207,9 @@ type StrictServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(ctx context.Context, request ListMeetingTypesRequestObject) (ListMeetingTypesResponseObject, error)
+
+	// (POST /api/meeting-types)
+	CreateMeetingType(ctx context.Context, request CreateMeetingTypeRequestObject) (CreateMeetingTypeResponseObject, error)
 
 	// (GET /api/meeting-types/{meetingTypeId}/availability)
 	GetMeetingTypeAvailability(ctx context.Context, request GetMeetingTypeAvailabilityRequestObject) (GetMeetingTypeAvailabilityResponseObject, error)
@@ -910,6 +1312,37 @@ func (sh *strictHandler) ListMeetingTypes(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// CreateMeetingType operation middleware
+func (sh *strictHandler) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
+	var request CreateMeetingTypeRequestObject
+
+	var body CreateMeetingTypeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateMeetingType(ctx, request.(CreateMeetingTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMeetingType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateMeetingTypeResponseObject); ok {
+		if err := validResponse.VisitCreateMeetingTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMeetingTypeAvailability operation middleware
 func (sh *strictHandler) GetMeetingTypeAvailability(w http.ResponseWriter, r *http.Request, meetingTypeId string) {
 	var request GetMeetingTypeAvailabilityRequestObject
@@ -941,27 +1374,28 @@ func (sh *strictHandler) GetMeetingTypeAvailability(w http.ResponseWriter, r *ht
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"4T9zmDrVSL1Glsu/BwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -7,33 +7,62 @@ using TypeSpec.OpenAPI;
 @service(#{ title: "By Appointment Only" })
 namespace Booking;
 
+alias DurationMinutes = 15 | 30 | 60;
+
 model MeetingType {
   @minLength(1) id: string;
   title: string;
   description: string;
-  durationMinutes: 15 | 30 | 60;
+  durationMinutes: DurationMinutes;
 }
 
-model InternalErrorBody {
-  code: "internal_error";
+model MeetingTypeInput {
+  title: MeetingType.title;
+  description: MeetingType.description;
+  // Keep the original JSON number until the integer check, without float rounding.
+  @extension("x-go-type", "json.Number")
+  durationMinutes: DurationMinutes;
+  ...Record<never>;
 }
 
-model ServiceUnavailableBody {
-  code: "service_unavailable";
+model FieldError {
+  field: "title" | "description" | "durationMinutes" | "meetingTypeId" | "date" | "start" | "guestName" | "guestEmail";
+  code: "required" | "invalid_type" | "too_long" | "must_be_single_line" | "unsupported_duration"
+    | "invalid_email" | "invalid_date" | "non_working_day" | "invalid_time" | "invalid_start";
 }
 
-alias ReadFailure = {
-  @statusCode status: 500;
-  @body body: InternalErrorBody;
-} | {
-  @statusCode status: 503;
-  @body body: ServiceUnavailableBody;
-};
+model ValidationFailure {
+  code: "validation_failed";
+  @minItems(1) fields: FieldError[];
+}
+
+model Failure<Status extends int32, Body> {
+  @statusCode status: Status;
+  @body body: Body;
+}
+
+model InvalidRequestBody { code: "invalid_request"; }
+model RequestBodyTooLargeBody { code: "request_body_too_large"; }
+model UnsupportedMediaTypeBody { code: "unsupported_media_type"; }
+model InternalErrorBody { code: "internal_error"; }
+model ServiceUnavailableBody { code: "service_unavailable"; }
+alias TechnicalFailure = Failure<500, InternalErrorBody> | Failure<503, ServiceUnavailableBody>;
+alias PostRequestFailure = Failure<400, InvalidRequestBody> | Failure<413, RequestBodyTooLargeBody>
+  | Failure<415, UnsupportedMediaTypeBody> | Failure<422, ValidationFailure>;
+
+@route("/api/meeting-types")
+@post
+@operationId("createMeetingType")
+op createMeetingType(@body body: MeetingTypeInput): {
+  @statusCode status: 201;
+  @body body: MeetingType;
+} | PostRequestFailure | Failure<409, { code: "duplicate_meeting_type" }>
+  | TechnicalFailure;
 
 @route("/api/meeting-types")
 @get
 @operationId("listMeetingTypes")
-op listMeetingTypes(): MeetingType[] | ReadFailure;
+op listMeetingTypes(): MeetingType[] | TechnicalFailure;
 
 @pattern("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
 scalar MoscowTime extends string;
@@ -55,10 +84,8 @@ model Availability {
 @route("/api/meeting-types/{meetingTypeId}/availability")
 @get
 @operationId("getMeetingTypeAvailability")
-op getMeetingTypeAvailability(@path @minLength(1) meetingTypeId: string): Availability | {
-  @statusCode status: 404;
-  @body body: MeetingTypeNotFoundBody;
-} | ReadFailure;
+op getMeetingTypeAvailability(@path @minLength(1) meetingTypeId: string): Availability
+  | Failure<404, MeetingTypeNotFoundBody> | TechnicalFailure;
 
 model MeetingTypeNotFoundBody {
   code: "meeting_type_not_found";
@@ -66,10 +93,12 @@ model MeetingTypeNotFoundBody {
 
 model CreateAppointmentInput {
   meetingTypeId: string;
-  @doc("Календарная дата YYYY-MM-DD по Москве.") date: string;
-  @doc("Время начала HH:mm по Москве.") start: string;
+  // Keep the text for calendar validation even if a decoder skips format checks.
+  @extension("x-go-type", "string") date: plainDate;
+  start: MoscowTime;
   guestName: string;
   guestEmail: string;
+  ...Record<never>;
 }
 
 model Appointment {
@@ -82,39 +111,11 @@ model Appointment {
   guestEmail: string;
 }
 
-model AppointmentFieldError {
-  field: "meetingTypeId" | "date" | "start" | "guestName" | "guestEmail";
-  code: "required" | "invalid_type" | "too_long" | "must_be_single_line" | "invalid_email"
-    | "invalid_date" | "non_working_day" | "invalid_time" | "invalid_start";
-}
-
-model AppointmentValidationError {
-  code: "validation_failed";
-  @minItems(1) fields: AppointmentFieldError[];
-}
-
 @route("/api/appointments")
 @post
 @operationId("createAppointment")
 op createAppointment(@body body: CreateAppointmentInput): {
   @statusCode status: 201;
   @body body: Appointment;
-} | {
-  @statusCode status: 400;
-  @body body: { code: "invalid_request" };
-} | {
-  @statusCode status: 404;
-  @body body: MeetingTypeNotFoundBody;
-} | {
-  @statusCode status: 409;
-  @body body: { code: "slot_unavailable" };
-} | {
-  @statusCode status: 413;
-  @body body: { code: "request_body_too_large" };
-} | {
-  @statusCode status: 415;
-  @body body: { code: "unsupported_media_type" };
-} | {
-  @statusCode status: 422;
-  @body body: AppointmentValidationError;
-} | ReadFailure;
+} | PostRequestFailure | Failure<404, MeetingTypeNotFoundBody>
+  | Failure<409, { code: "slot_unavailable" }> | TechnicalFailure;
