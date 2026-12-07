@@ -8,6 +8,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
@@ -32,13 +33,7 @@ func (c calendarAPI) CreateMeetingType(ctx context.Context, req generated.Create
 	if field := invalidText(generated.Description, item.Description, 500); field != nil {
 		return validationFailed(*field), nil
 	}
-	fold := cases.Fold()
-	err := c.db.QueryRowContext(ctx, `INSERT INTO meeting_types
-		(id, title, description, duration_minutes, title_key, description_key, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(title_key, description_key, duration_minutes) DO NOTHING RETURNING id`,
-		item.Id, item.Title, item.Description, item.DurationMinutes,
-		fold.String(item.Title), fold.String(item.Description), c.now().UnixNano()).Scan(&item.Id)
+	err := insertMeetingType(ctx, c.db, item, c.now())
 	if errors.Is(err, sql.ErrNoRows) {
 		return generated.CreateMeetingType409JSONResponse{Code: generated.DuplicateMeetingType}, nil
 	}
@@ -50,6 +45,20 @@ func (c calendarAPI) CreateMeetingType(ctx context.Context, req generated.Create
 		return generated.CreateMeetingType500JSONResponse{Code: generated.InternalError}, nil
 	}
 	return generated.CreateMeetingType201JSONResponse(item), nil
+}
+
+type meetingTypeWriter interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func insertMeetingType(ctx context.Context, db meetingTypeWriter, item generated.MeetingType, createdAt time.Time) error {
+	fold := cases.Fold()
+	return db.QueryRowContext(ctx, `INSERT INTO meeting_types
+		(id, title, description, duration_minutes, title_key, description_key, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(title_key, description_key, duration_minutes) DO NOTHING RETURNING id`,
+		item.Id, item.Title, item.Description, item.DurationMinutes,
+		fold.String(item.Title), fold.String(item.Description), createdAt.UnixNano()).Scan(&item.Id)
 }
 
 func meetingDuration(n json.Number) (generated.MeetingTypeDurationMinutes, generated.FieldErrorCode) {

@@ -7,6 +7,7 @@ test('созданный тип виден в каталоге с нормали
   const server = await startServer()
   onTestFinished(server.close)
   const url = `${server.address}/api/meeting-types`
+  const initial = await (await fetch(url)).json()
   const response = await fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify({ title: '\u2003Кофе ', description: ' Первая\nвстреча ', durationMinutes: 30 }),
@@ -15,13 +16,14 @@ test('созданный тип виден в каталоге с нормали
   expect(response.headers.get('content-type')).toBe('application/json')
   const created = await response.json()
   expect(created).toEqual({ id: expect.stringMatching(/.+/), title: 'Кофе', description: 'Первая\nвстреча', durationMinutes: 30 })
-  expect(await (await fetch(url)).json()).toEqual([created])
+  expect(await (await fetch(url)).json()).toEqual([created, ...initial])
 })
 
 test('конкурентный полный дубликат даёт один новый тип; изменение части тройки допустимо', async ({ onTestFinished }) => {
   const server = await startServer()
   onTestFinished(server.close)
   const url = `${server.address}/api/meeting-types`
+  const initial = await (await fetch(url)).json()
   const original = { title: 'Встреча', description: 'Über Straße', durationMinutes: 30 }
   const equivalent = { title: '\u00a0ВСТРЕЧА ', description: ' ÜBER STRASSE\u2003', durationMinutes: 30 }
   const clients = [original, equivalent].map(input => {
@@ -44,14 +46,14 @@ test('конкурентный полный дубликат даёт один �
   const results = await Promise.all(clients.map(client => client.result))
   expect(results.map(r => r.status).sort()).toEqual([201, 409])
   expect(results.find(r => r.status === 409)?.body).toEqual({ code: 'duplicate_meeting_type' })
-  expect(await (await fetch(url)).json()).toEqual([results.find(r => r.status === 201)?.body])
+  expect(await (await fetch(url)).json()).toEqual([results.find(r => r.status === 201)?.body, ...initial])
   for (const variant of [{ description: 'Über  Straße' }, { description: 'Über\nStraße' }, { durationMinutes: 60 }]) {
     const response = await fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...original, ...variant }),
     })
     expect(response.status).toBe(201)
   }
-  expect(await (await fetch(url)).json()).toHaveLength(4)
+  expect(await (await fetch(url)).json()).toHaveLength(initial.length + 4)
 })
 
 test.for([

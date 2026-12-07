@@ -32,6 +32,7 @@ test('структура тела, тип содержимого и ошибки
   const server = await startServer()
   onTestFinished(server.close)
   const url = `${server.address}/api/meeting-types`
+  const initial = await (await fetch(url)).json()
   const repeatedTitle = `{"title":"Первое",${JSON.stringify(valid).slice(1)}`
   expect(await post(url, repeatedTitle, json)).toEqual({ status: 400, type: json, body: { code: 'invalid_request' } })
   for (const raw of ['', 'null', '[]', '"текст"', '3', '{', `${JSON.stringify(valid)} {}`, JSON.stringify({ ...valid, id: 'my-id' })]) {
@@ -70,7 +71,7 @@ test('структура тела, тип содержимого и ошибки
     const raw = JSON.stringify(valid).replace(':30}', `:${encoded}}`)
     expect(await post(url, raw, json), encoded).toEqual({ status: 422, type: json, body: fieldError('durationMinutes', code) })
   }
-  expect(await (await fetch(url)).json()).toEqual([])
+  expect(await (await fetch(url)).json()).toEqual(initial)
   for (const [encoded, minutes] of [['3e1', 30], ['60.00', 60], [`15${'0'.repeat(12000)}E-12000`, 15]] as const) {
     const raw = JSON.stringify(valid).replace(':30}', `:${encoded}}`)
     expect(await post(url, raw, json)).toEqual({ status: 201, type: json, body: { ...valid, durationMinutes: minutes, id: expect.any(String) } })
@@ -81,12 +82,13 @@ test.for([false, true])('предел фактических байтов про
   const server = await startServer()
   onTestFinished(server.close)
   const url = `${server.address}/api/meeting-types`
+  const initial = await (await fetch(url)).json()
   const payload = JSON.stringify(valid)
   const exact = ' '.repeat(16384 - Buffer.byteLength(payload)) + payload
   const oversized = await post(url, exact + ' ', json, chunked)
   expect(oversized).toEqual({ status: 413, type: json, body: { code: 'request_body_too_large' } })
-  expect(await (await fetch(url)).json()).toEqual([])
+  expect(await (await fetch(url)).json()).toEqual(initial)
   const accepted = await post(url, exact, json, chunked)
   expect(accepted).toEqual({ status: 201, type: json, body: { ...valid, id: expect.any(String) } })
-  expect(await (await fetch(url)).json()).toEqual([accepted.body])
+  expect(await (await fetch(url)).json()).toEqual([accepted.body, ...initial])
 })

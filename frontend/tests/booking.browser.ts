@@ -46,7 +46,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await page.goto('/')
   await checkScrollLayout(page)
   await page.getByRole('link', { name: 'Управление' }).click()
-  await page.getByText('Вы ещё не создали ни одного формата встречи').waitFor()
+  await page.getByRole('heading', { name: 'Короткая встреча', exact: true }).waitFor()
   const headingTop = () => page.getByRole('heading', { level: 1 }).evaluate(el => el.getBoundingClientRect().top)
   const top = await headingTop()
   await page.getByRole('button', { name: 'Создать формат' }).click()

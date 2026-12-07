@@ -5,6 +5,8 @@
 /contract/node_modules/
 /data/
 *.sqlite
-*.sqlite-journal
-*.sqlite-wal
-*.sqlite-shm
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
