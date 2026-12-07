@@ -6,13 +6,35 @@ import { expect, test } from 'vitest'
 import { seedCatalog } from './catalogFixture'
 import { startServer } from './testServer'
 
-test('новый календарь возвращает пустой каталог в JSON', async ({ onTestFinished }) => {
-  const server = await startServer()
-  onTestFinished(server.close)
-  const response = await fetch(`${server.address}/api/meeting-types`)
-  expect(response.status).toBe(200)
-  expect(response.headers.get('content-type')).toBe('application/json')
-  expect(await response.json()).toEqual([])
+test('новая база получает два демоформата один раз, даже если позже каталог очищен', async ({ onTestFinished }) => {
+  const dir = await mkdtemp(join(tmpdir(), 'demo-catalog-'))
+  onTestFinished(() => rm(dir, { recursive: true, force: true }))
+  const path = join(dir, 'calendar.sqlite')
+
+  async function catalogAfterStart() {
+    const server = await startServer(path)
+    try {
+      const response = await fetch(`${server.address}/api/meeting-types`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toBe('application/json')
+      return await response.json()
+    } finally {
+      await server.close()
+    }
+  }
+  const initial = await catalogAfterStart()
+  expect(initial).toHaveLength(2)
+  expect(initial).toEqual(expect.arrayContaining([
+    { id: expect.stringMatching(/.+/), title: 'Короткая встреча', description: 'Обсуждение небольших вопросов и уточнение деталей.', durationMinutes: 15 },
+    { id: expect.stringMatching(/.+/), title: 'Консультация', description: 'Обсуждение вопросов, требующих более подробного рассмотрения.', durationMinutes: 30 },
+  ]))
+  expect(await catalogAfterStart()).toEqual(initial)
+  const db = new DatabaseSync(path)
+  try {
+    expect(db.prepare('SELECT count(*) AS count FROM appointments').get()).toEqual({ count: 0 })
+    db.exec('DELETE FROM meeting_types')
+  } finally { db.close() }
+  expect(await catalogAfterStart()).toEqual([])
 })
 
 test('кодирование дефиса не меняет каталог', async ({ onTestFinished }) => {

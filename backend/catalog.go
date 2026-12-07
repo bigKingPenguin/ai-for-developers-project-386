@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
+	"github.com/google/uuid"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
@@ -27,7 +28,25 @@ func openCalendar(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS meeting_types (
+	if err := initializeCalendar(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func initializeCalendar(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var newSchema bool
+	if err := tx.QueryRow(`SELECT NOT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table')`).Scan(&newSchema); err != nil {
+		return err
+	}
+	_, err = tx.Exec(`CREATE TABLE IF NOT EXISTS meeting_types (
 		id TEXT PRIMARY KEY NOT NULL CHECK (length(id) > 0),
 		title TEXT NOT NULL, description TEXT NOT NULL,
 		title_key TEXT NOT NULL, description_key TEXT NOT NULL,
@@ -42,10 +61,20 @@ func openCalendar(path string) (*sql.DB, error) {
 		starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL CHECK (ends_at > starts_at)
 	) STRICT`)
 	if err != nil {
-		_ = db.Close()
-		return nil, err
+		return err
 	}
-	return db, nil
+	if newSchema {
+		for _, item := range []generated.MeetingType{
+			{Title: "Консультация", Description: "Обсуждение вопросов, требующих более подробного рассмотрения.", DurationMinutes: 30},
+			{Title: "Короткая встреча", Description: "Обсуждение небольших вопросов и уточнение деталей.", DurationMinutes: 15},
+		} {
+			item.Id = uuid.NewString()
+			if err := insertMeetingType(context.Background(), tx, item, time.Now()); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
 }
 
 func calendarDSN(absolute string) string {
