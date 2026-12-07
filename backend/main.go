@@ -78,7 +78,7 @@ func registerAPI(mux *http.ServeMux, handler calendarAPI) error {
 	generated.HandlerWithOptions(strict, generated.StdHTTPServerOptions{
 		BaseRouter: mux,
 		// Последний middleware оборачивает предыдущие: сначала байты, затем схема.
-		Middlewares: []generated.MiddlewareFunc{validate, checkPostBody(spec)},
+		Middlewares: []generated.MiddlewareFunc{validate, checkPostBody(spec), canonicalRoutePath},
 	})
 	return nil
 }

@@ -15,13 +15,18 @@ test('новый календарь возвращает пустой катал
   expect(await response.json()).toEqual([])
 })
 
-test('ошибка сопоставления маршрута каталога возвращается в формате API', async ({ onTestFinished }) => {
+test('кодирование дефиса не меняет каталог', async ({ onTestFinished }) => {
   const server = await startServer()
   onTestFinished(server.close)
-  const response = await fetch(`${server.address}/api/meeting%2Dtypes`)
-  expect(response.headers.get('content-type')).toBe('application/json')
-  expect(response.status).toBe(500)
-  expect(await response.json()).toEqual({ code: 'internal_error' })
+  seedCatalog(server.dbPath)
+  const canonical = await fetch(`${server.address}/api/meeting-types`)
+  expect(canonical.status).toBe(200)
+  const expected = await canonical.json()
+  expect(expected).toHaveLength(2)
+  const encoded = await fetch(`${server.address}/api/meeting%2Dtypes`)
+  expect(encoded.status).toBe(200)
+  expect(encoded.headers.get('content-type')).toBe('application/json')
+  expect(await encoded.json()).toEqual(expected)
 })
 
 test.for([

@@ -9,6 +9,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
@@ -18,6 +19,24 @@ import (
 )
 
 const maxPostBytes = 16_384
+
+// ServeMux matches decoded segments; the OpenAPI router matches escaped paths.
+// Use the matched route's spelling for literals, preserving opaque parameters.
+func canonicalRoutePath(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawPath != "" {
+			_, pattern, _ := strings.Cut(r.Pattern, " ")
+			segments := strings.Split(r.URL.EscapedPath(), "/")
+			for i, literal := range strings.Split(pattern, "/") {
+				if !strings.HasPrefix(literal, "{") {
+					segments[i] = literal
+				}
+			}
+			r.URL.RawPath = strings.Join(segments, "/")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // Берём свойства тела каждого POST из той же схемы, что проверяет middleware.
 // Привязка по шаблону ServeMux работает и для маршрутов с параметрами.
