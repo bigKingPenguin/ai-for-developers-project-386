@@ -61,7 +61,7 @@ async function submit() {
       emit('created')
       return
     }
-    if (isJson(response) && response?.status === 409 && error?.code === 'duplicate_meeting_type') {
+    if (isJson(response) && response?.status === 409 && error?.code === 'duplicate_meeting_type' && !Object.hasOwn(error, 'fields')) {
       message.value = 'Тип встречи с таким названием, описанием и длительностью уже существует'
       return
     }

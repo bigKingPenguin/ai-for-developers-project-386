@@ -78,7 +78,7 @@ async function load() {
       path: { meetingTypeId: props.meetingType.id },
       redirect: 'error',
     })
-    if (response?.status === 404 && isJson(response) && error?.code === 'meeting_type_not_found') {
+    if (response?.status === 404 && isJson(response) && error?.code === 'meeting_type_not_found' && !Object.hasOwn(error, 'fields')) {
       emit('missing')
       return
     }

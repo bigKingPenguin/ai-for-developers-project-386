@@ -39,6 +39,7 @@ function validationRecovery(fields: FieldError[]): Recovery | undefined {
 }
 
 export function appointmentRecovery(status: number, error: CreateAppointmentError): Recovery | undefined {
+  if (error.code !== 'validation_failed' && Object.hasOwn(error, 'fields')) return
   if (status === 404 && error.code === 'meeting_type_not_found') return { step: 'catalog' }
   if (status === 409 && error.code === 'slot_unavailable') return { step: 'time', message: 'Это время больше недоступно. Выберите другой слот' }
   if (status === 422 && error.code === 'validation_failed') return validationRecovery(error.fields)

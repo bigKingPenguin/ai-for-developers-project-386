@@ -227,6 +227,7 @@ test.each([
   ['неверный email', success({ ...appointment, guestEmail: 'anna@' }, 201)],
   ['HTML', { data: appointment, response: new Response('ok', { status: 201 }) }],
   ['409 без JSON', { error: { code: 'slot_unavailable' }, response: new Response('занято', { status: 409 }) }],
+  ['409 с запрещённым fields', failure(409, { code: 'slot_unavailable', fields: [] })],
   ['503', { response: Response.json({ code: 'service_unavailable' }, { status: 503 }) }],
   ['неверная пара', { error: { code: 'slot_unavailable' }, response: Response.json({}, { status: 500 }) }],
   ['неизвестный код', { error: { code: 'other' }, response: Response.json({}, { status: 409 }) }],

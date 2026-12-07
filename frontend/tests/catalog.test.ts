@@ -85,6 +85,7 @@ test('всё окно занято: гость видит все даты и п�
 test.each([
   ['нет ответа', { error: new Error('offline') }],
   ['неизвестный тип при неверном статусе', { error: { code: 'meeting_type_not_found' }, response: Response.json({}, { status: 500 }) }],
+  ['404 с запрещённым fields', { error: { code: 'meeting_type_not_found', fields: [] }, response: Response.json({}, { status: 404 }) }],
   ['HTML', { data: { days }, response: new Response('ok', { headers: { 'content-type': 'text/html' } }) }],
   ['неполное окно', success({ days: [] })],
   ['14 повторов одной даты', success({ days: Array(14).fill({ date: '2026-12-14', slots: [] }) })],

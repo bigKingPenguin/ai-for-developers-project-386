@@ -167,6 +167,7 @@ test.each([
   ['полный дубликат', refused(409, { code: 'duplicate_meeting_type' }), duplicate],
   ['сбой сети', new Error(), unavailable],
   ['неожиданная пара', refused(500, { code: 'duplicate_meeting_type' }), unavailable],
+  ['409 с запрещённым fields', refused(409, { code: 'duplicate_meeting_type', fields: null }), unavailable],
   ['пустой успех', success({}, 201), unavailable],
   ['ответ с другим названием', success({ ...item, title: 'Другой тип' }, 201), unavailable],
   ['ответ с другим описанием', success({ ...item, description: 'Другие сведения' }, 201), unavailable],
