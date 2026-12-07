@@ -1,7 +1,7 @@
 # By Appointment Only
 
 - Не изменяйте, не переименовывайте и не удаляйте `.github/workflows/hexlet-check.yml`. Имя репозитория тоже сохраните: интеграция Hexlet зависит от обоих имён. Правки CI проекта вносите в `.github/workflows/check.yml`.
-- Источник продуктовых требований — [README.md](./README.md).
+- Пользовательские сценарии и границы MVP — в [README.md](./README.md). При изменении правил бронирования, HTTP или поведения при отказе сверяйтесь с [критериями спецификации #11](https://github.com/bigKingPenguin/ai-for-developers-project-386/issues/11).
 
 ## Команды из корня репозитория
 
