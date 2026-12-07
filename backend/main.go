@@ -1,7 +1,7 @@
 package main
 
 import (
-	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
+	"github.com/getkin/kin-openapi/openapi3"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
@@ -38,13 +39,7 @@ func main() {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	validateCatalog := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
-		ErrorHandlerWithOpts: catalogValidationError,
-	})
-	generated.HandlerWithOptions(generated.NewStrictHandler(catalog{db}, nil), generated.StdHTTPServerOptions{
-		BaseRouter:  mux,
-		Middlewares: []generated.MiddlewareFunc{validateCatalog},
-	})
+	registerAPI(mux, db, spec)
 	dist := os.DirFS(*dir)
 	serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
 		info, err := fs.Stat(dist, name)
@@ -72,12 +67,17 @@ func main() {
 	log.Fatal(server.Serve(listener))
 }
 
-// The generated router already matched this parameterless GET. A disagreement
-// with its embedded schema is an internal error, not a missing meeting type.
-func catalogValidationError(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, _ middleware.ErrorHandlerOpts) {
-	log.Printf("validate catalog request: %v", err)
-	response := generated.ListMeetingTypes500JSONResponse{Code: generated.InternalError}
-	if err := response.VisitListMeetingTypesResponse(w); err != nil {
-		log.Printf("write catalog error: %v", err)
-	}
+func registerAPI(mux *http.ServeMux, db *sql.DB, spec *openapi3.T) {
+	validate := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
+		ErrorHandlerWithOpts: apiValidationError,
+	})
+	strict := generated.NewStrictHandlerWithOptions(catalog{db}, nil, generated.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { invalidRequest(w) },
+		ResponseErrorHandlerFunc: internalError,
+	})
+	generated.HandlerWithOptions(strict, generated.StdHTTPServerOptions{
+		BaseRouter: mux,
+		// Последний middleware оборачивает предыдущие: сначала байты, затем схема.
+		Middlewares: []generated.MiddlewareFunc{validate, checkPostBody(spec)},
+	})
 }

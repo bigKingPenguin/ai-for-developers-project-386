@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarDays, SlidersHorizontal } from '@lucide/vue'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
 import MeetingCatalog from './components/MeetingCatalog.vue'
+import MeetingManagement from './components/MeetingManagement.vue'
 import { matchSectionPath, sectionPaths } from './sectionPaths'
 
 const sections = [
@@ -19,7 +20,6 @@ const sections = [
     path: sectionPaths.management,
     title: 'Управление встречами',
     sectionTitle: 'Управление встречами',
-    message: 'Создание типов встреч и просмотр предстоящих записей пока недоступны.',
     description: 'Создавайте типы встреч и просматривайте предстоящие записи.',
     action: 'Управление',
     variant: 'outline',
@@ -45,7 +45,7 @@ document.title = currentSection ? `${currentSection.sectionTitle} — By Appoint
       <component :is="currentSection.icon" class="mb-5 size-8 text-primary" aria-hidden="true" />
       <h1 class="font-serif text-4xl font-semibold tracking-tight">{{ currentSection.sectionTitle }}</h1>
       <MeetingCatalog v-if="currentSection.path === sectionPaths.catalog" />
-      <p v-else class="mt-4 text-pretty leading-relaxed text-muted-foreground">{{ currentSection.message }}</p>
+      <MeetingManagement v-else />
       <Button as="a" href="/" variant="outline" size="lg" class="mt-8">
         <ArrowLeft aria-hidden="true" /> На главную
       </Button>

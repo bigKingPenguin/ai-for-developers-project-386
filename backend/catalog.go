@@ -69,9 +69,13 @@ func (c catalog) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTy
 
 func catalogFailure(err error) generated.ListMeetingTypesResponseObject {
 	log.Printf("read meeting types: %v", err)
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code()&255 == sqlite3.SQLITE_BUSY {
+	if isSQLiteBusy(err) {
 		return generated.ListMeetingTypes503JSONResponse{Code: generated.ServiceUnavailable}
 	}
 	return generated.ListMeetingTypes500JSONResponse{Code: generated.InternalError}
+}
+
+func isSQLiteBusy(err error) bool {
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code()&255 == sqlite3.SQLITE_BUSY
 }

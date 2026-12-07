@@ -4,11 +4,48 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type FieldError = {
+    field: 'title' | 'description' | 'durationMinutes';
+    code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'unsupported_duration';
+};
+
+export type InternalErrorBody = {
+    code: 'internal_error';
+};
+
+export type InvalidRequestBody = {
+    code: 'invalid_request';
+};
+
 export type MeetingType = {
     id: string;
     title: string;
     description: string;
     durationMinutes: 15 | 30 | 60;
+};
+
+export type MeetingTypeInput = {
+    title: string;
+    description: string;
+    durationMinutes: 15 | 30 | 60;
+    [key: string]: unknown;
+};
+
+export type RequestBodyTooLargeBody = {
+    code: 'request_body_too_large';
+};
+
+export type ServiceUnavailableBody = {
+    code: 'service_unavailable';
+};
+
+export type UnsupportedMediaTypeBody = {
+    code: 'unsupported_media_type';
+};
+
+export type ValidationFailure = {
+    code: 'validation_failed';
+    fields: Array<FieldError>;
 };
 
 export type ListMeetingTypesData = {
@@ -22,15 +59,11 @@ export type ListMeetingTypesErrors = {
     /**
      * Server error
      */
-    500: {
-        code: 'internal_error';
-    };
+    500: InternalErrorBody;
     /**
      * Service unavailable.
      */
-    503: {
-        code: 'service_unavailable';
-    };
+    503: ServiceUnavailableBody;
 };
 
 export type ListMeetingTypesError = ListMeetingTypesErrors[keyof ListMeetingTypesErrors];
@@ -43,3 +76,54 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type CreateMeetingTypeData = {
+    body: MeetingTypeInput;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: InvalidRequestBody;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: {
+        code: 'duplicate_meeting_type';
+    };
+    /**
+     * Client error
+     */
+    413: RequestBodyTooLargeBody;
+    /**
+     * Client error
+     */
+    415: UnsupportedMediaTypeBody;
+    /**
+     * Client error
+     */
+    422: ValidationFailure;
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];

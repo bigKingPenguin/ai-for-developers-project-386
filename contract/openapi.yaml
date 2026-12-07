@@ -5,6 +5,71 @@ info:
 tags: []
 paths:
   /api/meeting-types:
+    post:
+      operationId: createMeetingType
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidRequestBody'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - duplicate_meeting_type
+                required:
+                  - code
+        '413':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestBodyTooLargeBody'
+        '415':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeBody'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailure'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorBody'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingTypeInput'
     get:
       operationId: listMeetingTypes
       parameters: []
@@ -22,29 +87,53 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - internal_error
-                required:
-                  - code
+                $ref: '#/components/schemas/InternalErrorBody'
         '503':
           description: Service unavailable.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  code:
-                    type: string
-                    enum:
-                      - service_unavailable
-                required:
-                  - code
+                $ref: '#/components/schemas/ServiceUnavailableBody'
 components:
   schemas:
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          enum:
+            - title
+            - description
+            - durationMinutes
+        code:
+          type: string
+          enum:
+            - required
+            - invalid_type
+            - too_long
+            - must_be_single_line
+            - unsupported_duration
+    InternalErrorBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - internal_error
+    InvalidRequestBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
     MeetingType:
       type: object
       required:
@@ -66,3 +155,65 @@ components:
             - 15
             - 30
             - 60
+    MeetingTypeInput:
+      type: object
+      required:
+        - title
+        - description
+        - durationMinutes
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 60
+          x-go-type: json.Number
+      additionalProperties:
+        not: {}
+    RequestBodyTooLargeBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - request_body_too_large
+    ServiceUnavailableBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - service_unavailable
+    UnsupportedMediaTypeBody:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - unsupported_media_type
+    ValidationFailure:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - validation_failed
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          minItems: 1

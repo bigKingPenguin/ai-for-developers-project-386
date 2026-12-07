@@ -11,7 +11,7 @@ function luminance(pixel: number[]) {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
-test('Tab последовательно выделяет ссылки контрастной обводкой', async (context) => {
+test('Tab последовательно выделяет ссылки и кнопки контрастной обводкой', async (context) => {
   const server = await startServer()
   context.after(() => server.close())
   const browser = await chromium.launch()
@@ -21,14 +21,15 @@ test('Tab последовательно выделяет ссылки конт�
   for (const [path, labels] of [
     ['/', ['Записаться', 'Управление']],
     ['/book', ['На главную']],
-    ['/manage', ['На главную']],
+    ['/manage', ['Типы встреч', 'Предстоящие встречи', 'Создать тип', 'На главную']],
   ] as const) {
     await page.goto(path)
     for (const label of labels) {
-      const link = page.getByRole('link', { name: label, exact: true })
-      await link.waitFor()
+      const byName = { name: label, exact: true }
+      const control = page.getByRole('link', byName).or(page.getByRole('button', byName))
+      await control.waitFor()
       await page.keyboard.press('Tab')
-      const focus = await link.evaluate(async (element) => {
+      const focus = await control.evaluate(async (element) => {
         await Promise.all(element.getAnimations().map(animation => animation.finished))
         const style = getComputedStyle(element)
         // Обводка с отступом находится на фоне карточки или самой страницы.
