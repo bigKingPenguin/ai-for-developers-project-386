@@ -82,6 +82,17 @@ test('всё окно занято: гость видит все даты и п�
   expect(list).toHaveBeenCalledTimes(2)
 })
 
+test('по будням доступны смежные слоты и границы обоих рабочих интервалов', async () => {
+  const slots = [
+    { start: '10:00', end: '10:30' }, { start: '10:30', end: '11:00' },
+    { start: '13:30', end: '14:00' }, { start: '15:00', end: '15:30' }, { start: '18:30', end: '19:00' },
+  ]
+  availability.mockResolvedValueOnce(withSlots(...slots))
+  await selectSecondType()
+  await vi.waitFor(() => button('2026-12-14').click())
+  for (const slot of slots) expect(button(`${slot.start}–${slot.end}`).disabled).toBe(false)
+})
+
 test.each([
   ['нет ответа', { error: new Error('offline') }],
   ['неизвестный тип при неверном статусе', { error: { code: 'meeting_type_not_found' }, response: Response.json({}, { status: 500 }) }],
@@ -95,6 +106,11 @@ test.each([
   ['начало не строка', withSlots({ start: ['10:00'], end: '10:30' })],
   ['конец не строка', withSlots({ start: '10:00', end: ['10:30'] })],
   ['длительность не соответствует типу', withSlots({ start: '10:45', end: '11:00' })],
+  ['слот в субботу', success({ days: days.map((day, i) => i === 5 ? { ...day, slots: days[0].slots } : day) })],
+  ['начало вне сетки', withSlots({ start: '10:07', end: '10:37' })],
+  ['до открытия', withSlots({ start: '09:45', end: '10:15' })],
+  ['через обед', withSlots({ start: '13:45', end: '14:15' })],
+  ['после закрытия', withSlots({ start: '18:45', end: '19:15' })],
   ['слоты не по порядку', withSlots({ start: '11:00', end: '11:30' }, { start: '10:45', end: '11:15' })],
   ['повтор слота', withSlots({ start: '10:00', end: '10:30' }, { start: '10:00', end: '10:30' })],
 ])('ошибка доступности (%s): гость отличает сбой от пустого окна и повторяет GET', async (_, result) => {

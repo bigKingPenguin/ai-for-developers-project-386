@@ -96,16 +96,20 @@ async function load() {
 
 function usableSlot(slot: Slot | null, index: number, slots: Slot[]) {
   if (!slot) return false
-  const duration = minutesSinceMidnight(slot.end) - minutesSinceMidnight(slot.start)
-  return duration === props.meetingType.durationMinutes && (index === 0 || slot.start > slots[index - 1].start)
+  const start = minutesSinceMidnight(slot.start)
+  const end = minutesSinceMidnight(slot.end)
+  const withinWorkHours = (start >= 10 * 60 && end <= 14 * 60) || (start >= 15 * 60 && end <= 19 * 60)
+  return withinWorkHours && start % 15 === 0 && end - start === props.meetingType.durationMinutes &&
+    (index === 0 || slot.start > slots[index - 1].start)
 }
 
 function usableDay(day: AvailabilityDay | null, index: number, days: AvailabilityDay[]) {
   if (!day || !Array.isArray(day.slots)) return false
   const date = calendarDateMillis(day.date)
+  const weekday = new Date(date).getUTCDay()
   return Number.isFinite(date) &&
     (index === 0 || date - Date.parse(days[index - 1].date) === 86_400_000) &&
-    day.slots.every(usableSlot)
+    (day.slots.length === 0 || (weekday >= 1 && weekday <= 5 && day.slots.every(usableSlot)))
 }
 
 onMounted(load)
