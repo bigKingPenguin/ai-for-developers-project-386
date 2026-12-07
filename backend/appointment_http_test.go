@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -108,4 +110,46 @@ func TestAppointmentRejectsPartialOverlapAcrossTypes(t *testing.T) {
 		t.Errorf("partial overlap: got %d %v, want 409 slot_unavailable", second.status, second.body)
 	}
 	wantAppointmentCount(t, db, 1)
+}
+
+func TestAppointmentContactExamples(t *testing.T) {
+	data, err := os.ReadFile("../contract/examples/guest-contacts.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Field, Input, Value, Code string }
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for i, example := range cases {
+		t.Run(fmt.Sprintf("%s/%d", example.Field, i), func(t *testing.T) {
+			db, server := appointmentFixture(t)
+			input := map[string]string{
+				"meetingTypeId": "a", "date": "2026-12-15", "start": "10:00", "guestName": "Гость", "guestEmail": "guest@example.org",
+			}
+			input[example.Field] = example.Input
+			body, err := json.Marshal(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply := book(t, server, string(body))
+			if example.Code != "" {
+				wantFieldError(t, reply, example.Field, example.Code)
+				wantAppointmentCount(t, db, 0)
+				return
+			}
+			if reply.status != 201 || reply.body[example.Field] != example.Value {
+				t.Errorf("got %d %v, want 201 and %s=%q", reply.status, reply.body, example.Field, example.Value)
+			}
+			wantAppointmentCount(t, db, 1)
+		})
+	}
+}
+
+func wantFieldError(t *testing.T, reply appointmentReply, field, reason string) {
+	t.Helper()
+	want := map[string]any{"code": "validation_failed", "fields": []any{map[string]any{"field": field, "code": reason}}}
+	if reply.status != 422 || !reflect.DeepEqual(reply.body, want) {
+		t.Errorf("got %d %v, want 422 %v", reply.status, reply.body, want)
+	}
 }
