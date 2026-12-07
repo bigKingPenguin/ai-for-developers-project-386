@@ -52,7 +52,9 @@ func main() {
 	mux.HandleFunc("GET /book", servePage)
 	mux.HandleFunc("GET /book/{meetingTypeId}", servePage)
 	mux.HandleFunc("GET /book/{meetingTypeId}/confirm", servePage)
-	mux.HandleFunc("GET /manage", servePage)
+	mux.Handle("GET /manage", http.RedirectHandler("/manage/formats", http.StatusFound))
+	mux.HandleFunc("GET /manage/formats", servePage)
+	mux.HandleFunc("GET /manage/upcoming", servePage)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		serveFile(w, r, strings.TrimPrefix(r.URL.Path, "/"))
 	})

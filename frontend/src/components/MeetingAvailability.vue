@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
+import { onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
 import { toast } from 'vue-sonner'
 import { Calendar } from './ui/calendar'
@@ -10,6 +10,7 @@ import { createAppointment, getMeetingTypeAvailability, type CreateAppointmentIn
 import { Button } from './ui/button'
 import GuestContactForm from './GuestContactForm.vue'
 import MeetingTypeInfo from './MeetingTypeInfo.vue'
+import MeetingInterval from './MeetingInterval.vue'
 import { appointmentRecovery, usableAppointment } from '../lib/appointmentResult'
 import type { Contacts, ContactErrors } from '../lib/guestContacts'
 import { isCodeOnly, isJson } from '../meetingType'
@@ -34,7 +35,7 @@ function guardStep() {
   else if (props.confirming && !reviewed.value) emit('navigate', path, true)
 }
 watch(() => props.confirming, guardStep)
-watch([contacts, selectedSlot], () => { reviewed.value = false }, { deep: true, flush: 'sync' })
+watch(selectedSlot, () => { reviewed.value = false }, { flush: 'sync' })
 onDeactivated(() => { active.value = false })
 onActivated(() => {
   active.value = true
@@ -66,11 +67,10 @@ async function confirm() {
       }
       if (recovery) {
         result.value = 'idle'
-        reviewed.value = false
         toast.error(recovery.message)
-        emit('navigate', path, true)
         contactErrors.value = recovery.errors ?? {}
         if (recovery.step === 'time') {
+          emit('navigate', path, true)
           selectedSlot.value = undefined
           if (recovery.resetDate) selectedDay.value = undefined
           await load()
@@ -94,12 +94,6 @@ function chooseDate(date?: string) {
 function review() {
   reviewed.value = true
   emit('navigate', `${path}/confirm`)
-}
-
-async function editContacts() {
-  emit('navigate', path)
-  await nextTick()
-  document.getElementById('guestName')?.focus()
 }
 
 async function load() {
@@ -147,23 +141,10 @@ onMounted(load)
     <Card class="gap-2 p-5 wrap-anywhere">
       <MeetingTypeInfo :meeting-type="meetingType" />
       <template v-if="confirming && selectedDay && selectedSlot">
-        <div class="mt-2 grid gap-5 border-t pt-4 sm:grid-cols-2">
-          <div>
-            <h3 class="mb-1 text-sm text-muted-foreground">Дата и время</h3>
-            <p class="font-medium">{{ displayDate(selectedDay.date) }}</p>
-            <p>{{ selectedSlot.start }}–{{ selectedSlot.end }} <span class="whitespace-nowrap text-muted-foreground">МСК (UTC+3)</span></p>
-          </div>
-          <div>
-            <h3 class="mb-1 text-sm text-muted-foreground">Контакты гостя</h3>
-            <p class="whitespace-pre-wrap">{{ contacts.guestName }}</p>
-            <p>{{ contacts.guestEmail }}</p>
-          </div>
-        </div>
-        <p v-if="result === 'unknown'" role="alert" class="mt-4 rounded-lg border border-destructive p-3">Не удалось подтвердить результат бронирования. Возможно, запись уже создана. Обратитесь к владельцу календаря, чтобы уточнить результат.</p>
-        <div v-else class="mt-4 flex flex-wrap items-center justify-end gap-3">
-          <Button variant="ghost" :disabled="result === 'pending'" @click="editContacts">Изменить данные</Button>
-          <Button :disabled="result === 'pending'" @click="confirm">{{ result === 'pending' ? 'Подтверждаем бронирование…' : 'Подтвердить бронирование' }}</Button>
-        </div>
+        <MeetingInterval class="mt-2 border-t pt-4" :date="selectedDay.date" :interval="selectedSlot" />
+        <GuestContactForm v-model="contacts" v-model:errors="contactErrors" :result="result"
+          @confirm="confirm" @back="emit('navigate', path)" />
+        <p v-if="result === 'unknown'" role="alert" class="mt-4 rounded-lg border border-destructive p-3">Не удалось подтвердить результат бронирования. Возможно, встреча уже забронирована. Обратитесь к владельцу календаря, чтобы уточнить результат.</p>
       </template>
     </Card>
     <template v-if="!confirming">
@@ -198,10 +179,9 @@ onMounted(load)
           </template>
         </div>
       </Card>
-      <Card v-if="selectedDay && selectedSlot" class="gap-1 p-5">
-        <h2 class="text-lg font-semibold">Ваши контакты</h2>
+      <Card v-if="selectedDay && selectedSlot" class="items-start gap-3 p-5">
         <p role="status">{{ displayDate(selectedDay.date) }} · {{ selectedSlot.start }}–{{ selectedSlot.end }} МСК. Время ещё не забронировано.</p>
-        <GuestContactForm v-model="contacts" v-model:errors="contactErrors" @review="review" />
+        <Button @click="review">Продолжить</Button>
       </Card>
     </template>
   </section>

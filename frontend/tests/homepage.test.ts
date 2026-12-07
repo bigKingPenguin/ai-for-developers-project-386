@@ -19,16 +19,14 @@ afterEach(() => app.unmount())
 test('с главной можно перейти в каталог форматов встреч и в управление встречами', () => {
   openPage('/')
   expect(document.title).toBe('By Appointment Only')
-  expect([...document.querySelectorAll('main h2')].map(heading => heading.textContent)).toEqual([
-    'Забронировать встречу',
-    'Управление встречами',
-  ])
+  expect(document.querySelector('main h1')?.textContent).toBe('By Appointment Only')
+  expect(document.querySelectorAll('main [data-slot=card]')).toHaveLength(0)
   expect(document.querySelector('main')?.textContent).toContain('У важных людей нет свободного времени. У них есть слоты.')
   const links = [...document.querySelectorAll('main a')]
   expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
-    ['Записаться', '/book'],
-    ['Управление', '/manage'],
+    ['Забронировать встречу', '/book'],
   ])
+  expect(document.querySelector('header a[href="/manage"]')?.textContent.trim()).toBe('Управление')
 })
 
 test.each([

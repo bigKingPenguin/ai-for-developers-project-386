@@ -1,45 +1,50 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import MeetingCatalog from './MeetingCatalog.vue'
 import PageContent from './PageContent.vue'
 import UpcomingAppointments from './UpcomingAppointments.vue'
 import CreateMeetingType from './CreateMeetingType.vue'
 import { Button } from './ui/button'
 import { Dialog, DialogTrigger } from './ui/dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { sectionPaths } from '../sectionPaths'
 
+const props = defineProps<{ upcoming: boolean }>()
+const emit = defineEmits<{ follow: [event: MouseEvent, path: string] }>()
+const tabs = [
+  { path: sectionPaths.formats, label: 'Форматы встреч' },
+  { path: sectionPaths.upcoming, label: 'Предстоящие встречи' },
+]
 const editing = ref(false)
-const section = ref('types')
+watch(() => props.upcoming, () => { editing.value = false })
 const revision = ref(0)
 
 function created() {
   editing.value = false
-  section.value = 'types'
   revision.value++
 }
 </script>
 
 <template>
-  <Tabs v-model="section" class="min-h-0 w-full flex-1 gap-0">
-    <div class="page-container management-toolbar shrink-0 pt-4">
-      <div class="flex flex-wrap items-end gap-2 border-b">
-        <TabsList aria-label="Раздел управления" variant="line" class="min-w-min flex-[1_1_min-content]">
-          <TabsTrigger value="types" class="max-sm:px-1">Форматы встреч</TabsTrigger>
-          <TabsTrigger value="upcoming" class="max-sm:px-1">Предстоящие встречи</TabsTrigger>
-        </TabsList>
-        <Dialog v-if="section === 'types'" v-model:open="editing">
-          <DialogTrigger as-child><Button class="mb-1.5 ml-auto h-9">Создать формат</Button></DialogTrigger>
-          <CreateMeetingType v-if="editing" @close="editing = false" @created="created" />
-        </Dialog>
-      </div>
+  <div class="page-container management-toolbar shrink-0 pt-4">
+    <div class="flex flex-wrap items-end gap-2 border-b">
+      <nav aria-label="Раздел управления" class="flex min-w-min flex-[1_1_min-content]">
+        <a v-for="tab in tabs" :key="tab.path" :href="tab.path"
+          :aria-current="tab.path === (upcoming ? sectionPaths.upcoming : sectionPaths.formats) ? 'page' : undefined"
+          class="group inline-flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-1 py-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground sm:px-2"
+          @click="emit('follow', $event, tab.path)">
+          <span class="rounded-sm group-focus-visible:outline group-focus-visible:outline-1 group-focus-visible:outline-offset-2 group-focus-visible:outline-current">{{ tab.label }}</span>
+        </a>
+      </nav>
+      <Dialog v-if="!upcoming" v-model:open="editing">
+        <DialogTrigger as-child><Button class="mb-1.5 ml-auto h-9">Создать формат</Button></DialogTrigger>
+        <CreateMeetingType v-if="editing" @close="editing = false" @created="created" />
+      </Dialog>
     </div>
-    <PageContent :reset-on="section">
-      <div class="page-container py-5">
-        <TabsContent value="types" :tabindex="-1">
-          <MeetingCatalog :key="revision" owner />
-        </TabsContent>
-        <TabsContent value="upcoming"><UpcomingAppointments /></TabsContent>
-      </div>
-    </PageContent>
-  </Tabs>
+  </div>
+  <PageContent :reset-on="upcoming">
+    <div class="page-container py-5">
+      <UpcomingAppointments v-if="upcoming" />
+      <MeetingCatalog v-else :key="revision" owner />
+    </div>
+  </PageContent>
 </template>

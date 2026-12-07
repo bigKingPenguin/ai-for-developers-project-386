@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { computed, ref, type Ref } from 'vue'
-import { matchSectionPath, timePath } from '../sectionPaths'
+import { matchSectionPath, sectionPaths, timePath } from '../sectionPaths'
 
 export type SubmissionState = 'idle' | 'pending' | 'unknown'
 
@@ -12,13 +12,16 @@ export function usePageNavigation(submission: Ref<SubmissionState>) {
   const initial = matchSectionPath(location.pathname)
   let position = history.state?.position ?? 0
   // A new document has no reviewed draft, even if the catalog GET later fails.
-  history.replaceState({ position }, '', initial?.confirm && initial.id ? timePath(initial.id) : location.href)
+  const initialPath = initial?.root === sectionPaths.management && !initial.managementSection
+    ? sectionPaths.formats : initial?.confirm && initial.id ? timePath(initial.id) : location.href
+  history.replaceState({ position }, '', initialPath)
   const pathname = ref(location.pathname)
   const route = computed(() => matchSectionPath(pathname.value))
   let restoring = false
   let afterRestore: (() => void) | undefined
 
   function navigate(path: string, replace = false) {
+    if (path === sectionPaths.management) path = sectionPaths.formats
     if (path === pathname.value || submission.value === 'pending') return
     if (restoring) {
       afterRestore ??= () => navigate(path, replace)
