@@ -342,6 +342,7 @@ func TestAppointmentPostBody(t *testing.T) {
 		{"malformed JSON", "{", "application/json", 400, "invalid_request", ""},
 		{"array", "[]", "application/json", 400, "invalid_request", ""},
 		{"null", "null", "application/json", 400, "invalid_request", ""},
+		{"number instead of name", strings.Replace(valid, `" Анна "`, `17`, 1), "application/json", 422, "invalid_type", "guestName"},
 		{"missing media type", valid, "", 415, "unsupported_media_type", ""},
 		{"unsupported media type", valid, "text/plain", 415, "unsupported_media_type", ""},
 	}

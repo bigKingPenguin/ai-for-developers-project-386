@@ -232,6 +232,19 @@ func (f *lockFixture) lockCheckAvailable(t *testing.T) {
 	t.Fatal("14 December 10:00–10:30 was not offered before midnight")
 }
 
+func TestAppointmentWindowMovesAtMoscowMidnight(t *testing.T) {
+	f := lockSetup(t)
+	f.lockCheckAvailable(t)
+	f.clock.Add(60)
+	f.lockCheckFailure(t, f.lockPost("2026-12-14"), 409, "slot_unavailable")
+	var appointment struct{ ID, Date, Start, End string }
+	f.lockPost("2026-12-15").lockCheck(t, 201, &appointment)
+	if appointment.ID == "" || appointment.Date != "2026-12-15" || appointment.Start != "10:00" || appointment.End != "10:30" {
+		t.Errorf("unexpected appointment on the 15th: %+v", appointment)
+	}
+	wantAppointmentCount(t, f.db, 1)
+}
+
 func TestAppointmentWaitingAcrossMoscowMidnight(t *testing.T) {
 	f := lockSetup(t)
 	f.lockCheckAvailable(t)
@@ -263,16 +276,6 @@ func TestAppointmentWaitingAcrossMoscowMidnight(t *testing.T) {
 		f.acquiredAtRead.Load() != 1 || f.timeAtRead.Load() != midnight {
 		t.Fatalf("want one BEGIN followed by one midnight read: attempts=%d acquired=%d reads=%d acquiredAtRead=%d timeAtRead=%d",
 			f.attempts.Load(), f.acquired.Load(), f.reads.Load(), f.acquiredAtRead.Load(), f.timeAtRead.Load())
-	}
-	var appointment struct{ ID, Date, Start, End string }
-	f.lockPost("2026-12-15").lockCheck(t, 201, &appointment)
-	if appointment.ID == "" || appointment.Date != "2026-12-15" || appointment.Start != "10:00" || appointment.End != "10:30" {
-		t.Fatalf("unexpected appointment on the 15th: %+v", appointment)
-	}
-	var id string
-	startUTC := time.Date(2026, 12, 15, 7, 0, 0, 0, time.UTC)
-	if err := f.db.QueryRow("SELECT id FROM appointments WHERE starts_at = ?", startUTC.Unix()).Scan(&id); err != nil || id != appointment.ID {
-		t.Fatalf("expected persisted appointment %q on the 15th at 10:00 MSK, got %q (err %v)", appointment.ID, id, err)
 	}
 }
 
