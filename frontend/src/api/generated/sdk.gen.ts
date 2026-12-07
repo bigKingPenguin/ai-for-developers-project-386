@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAppointmentData, CreateAppointmentErrors, CreateAppointmentResponses, CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, GetMeetingTypeAvailabilityData, GetMeetingTypeAvailabilityErrors, GetMeetingTypeAvailabilityResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses } from './types.gen';
+import type { CreateAppointmentData, CreateAppointmentErrors, CreateAppointmentResponses, CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, GetMeetingTypeAvailabilityData, GetMeetingTypeAvailabilityErrors, GetMeetingTypeAvailabilityResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses, ListUpcomingAppointmentsData, ListUpcomingAppointmentsErrors, ListUpcomingAppointmentsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -26,6 +26,8 @@ export const createAppointment = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
+
+export const listUpcomingAppointments = <ThrowOnError extends boolean = false>(options?: Options<ListUpcomingAppointmentsData, ThrowOnError>): RequestResult<ListUpcomingAppointmentsResponses, ListUpcomingAppointmentsErrors, ThrowOnError> => (options?.client ?? client).get<ListUpcomingAppointmentsResponses, ListUpcomingAppointmentsErrors, ThrowOnError>({ url: '/api/appointments/upcoming', ...options });
 
 export const listMeetingTypes = <ThrowOnError extends boolean = false>(options?: Options<ListMeetingTypesData, ThrowOnError>): RequestResult<ListMeetingTypesResponses, ListMeetingTypesErrors, ThrowOnError> => (options?.client ?? client).get<ListMeetingTypesResponses, ListMeetingTypesErrors, ThrowOnError>({ url: '/api/meeting-types', ...options });
 

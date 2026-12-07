@@ -119,3 +119,13 @@ op createAppointment(@body body: CreateAppointmentInput): {
   @body body: Appointment;
 } | PostRequestFailure | Failure<404, MeetingTypeNotFoundBody>
   | Failure<409, { code: "slot_unavailable" }> | TechnicalFailure;
+
+model UpcomingAppointment {
+  ...Appointment;
+  isCurrent: boolean;
+}
+
+@route("/api/appointments/upcoming")
+@get
+@operationId("listUpcomingAppointments")
+op listUpcomingAppointments(): UpcomingAppointment[] | TechnicalFailure;

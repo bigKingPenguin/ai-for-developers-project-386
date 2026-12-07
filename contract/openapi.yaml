@@ -76,6 +76,31 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateAppointmentInput'
+  /api/appointments/upcoming:
+    get:
+      operationId: listUpcomingAppointments
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingAppointment'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalErrorBody'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUnavailableBody'
   /api/meeting-types:
     post:
       operationId: createMeetingType
@@ -415,6 +440,36 @@ components:
           type: string
           enum:
             - unsupported_media_type
+    UpcomingAppointment:
+      type: object
+      required:
+        - id
+        - meetingType
+        - date
+        - start
+        - end
+        - guestName
+        - guestEmail
+        - isCurrent
+      properties:
+        id:
+          type: string
+          minLength: 1
+        meetingType:
+          $ref: '#/components/schemas/MeetingType'
+        date:
+          type: string
+          format: date
+        start:
+          $ref: '#/components/schemas/MoscowTime'
+        end:
+          $ref: '#/components/schemas/MoscowTime'
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+        isCurrent:
+          type: boolean
     ValidationFailure:
       type: object
       required:

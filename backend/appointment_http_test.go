@@ -19,12 +19,16 @@ import (
 
 func appointmentServer(t *testing.T, path string) (*sql.DB, *httptest.Server) {
 	t.Helper()
+	return appointmentServerAt(t, path, func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) })
+}
+
+func appointmentServerAt(t *testing.T, path string, now func() time.Time) (*sql.DB, *httptest.Server) {
+	t.Helper()
 	db, err := openCalendar(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	now := func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
 	mux := http.NewServeMux()
 	if err := registerAPI(mux, catalog{db: db, now: now}); err != nil {
 		t.Fatal(err)

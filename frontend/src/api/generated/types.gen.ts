@@ -97,6 +97,17 @@ export type UnsupportedMediaTypeBody = {
     code: 'unsupported_media_type';
 };
 
+export type UpcomingAppointment = {
+    id: string;
+    meetingType: MeetingType;
+    date: string;
+    start: MoscowTime;
+    end: MoscowTime;
+    guestName: string;
+    guestEmail: string;
+    isCurrent: boolean;
+};
+
 export type ValidationFailure = {
     code: 'validation_failed';
     fields: Array<FieldError>;
@@ -156,6 +167,35 @@ export type CreateAppointmentResponses = {
 };
 
 export type CreateAppointmentResponse = CreateAppointmentResponses[keyof CreateAppointmentResponses];
+
+export type ListUpcomingAppointmentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/appointments/upcoming';
+};
+
+export type ListUpcomingAppointmentsErrors = {
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type ListUpcomingAppointmentsError = ListUpcomingAppointmentsErrors[keyof ListUpcomingAppointmentsErrors];
+
+export type ListUpcomingAppointmentsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<UpcomingAppointment>;
+};
+
+export type ListUpcomingAppointmentsResponse = ListUpcomingAppointmentsResponses[keyof ListUpcomingAppointmentsResponses];
 
 export type ListMeetingTypesData = {
     body?: never;

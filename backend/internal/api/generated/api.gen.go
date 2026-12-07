@@ -376,6 +376,18 @@ type UnsupportedMediaTypeBody struct {
 // UnsupportedMediaTypeBodyCode defines model for UnsupportedMediaTypeBody.Code.
 type UnsupportedMediaTypeBodyCode string
 
+// UpcomingAppointment defines model for UpcomingAppointment.
+type UpcomingAppointment struct {
+	Date        openapi_types.Date `json:"date"`
+	End         MoscowTime         `json:"end"`
+	GuestEmail  string             `json:"guestEmail"`
+	GuestName   string             `json:"guestName"`
+	Id          string             `json:"id"`
+	IsCurrent   bool               `json:"isCurrent"`
+	MeetingType MeetingType        `json:"meetingType"`
+	Start       MoscowTime         `json:"start"`
+}
+
 // ValidationFailure defines model for ValidationFailure.
 type ValidationFailure struct {
 	Code   ValidationFailureCode `json:"code"`
@@ -613,6 +625,9 @@ type ServerInterface interface {
 	// (POST /api/appointments)
 	CreateAppointment(w http.ResponseWriter, r *http.Request)
 
+	// (GET /api/appointments/upcoming)
+	ListUpcomingAppointments(w http.ResponseWriter, r *http.Request)
+
 	// (GET /api/meeting-types)
 	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
 
@@ -637,6 +652,20 @@ func (siw *ServerInterfaceWrapper) CreateAppointment(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAppointment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpcomingAppointments operation middleware
+func (siw *ServerInterfaceWrapper) ListUpcomingAppointments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpcomingAppointments(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -821,6 +850,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/appointments", wrapper.CreateAppointment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/appointments/upcoming", wrapper.ListUpcomingAppointments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/meeting-types", wrapper.CreateMeetingType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types/{meetingTypeId}/availability", wrapper.GetMeetingTypeAvailability)
@@ -953,6 +983,55 @@ func (response CreateAppointment500JSONResponse) VisitCreateAppointmentResponse(
 type CreateAppointment503JSONResponse ServiceUnavailableBody
 
 func (response CreateAppointment503JSONResponse) VisitCreateAppointmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUpcomingAppointmentsRequestObject struct {
+}
+
+type ListUpcomingAppointmentsResponseObject interface {
+	VisitListUpcomingAppointmentsResponse(w http.ResponseWriter) error
+}
+
+type ListUpcomingAppointments200JSONResponse []UpcomingAppointment
+
+func (response ListUpcomingAppointments200JSONResponse) VisitListUpcomingAppointmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUpcomingAppointments500JSONResponse InternalErrorBody
+
+func (response ListUpcomingAppointments500JSONResponse) VisitListUpcomingAppointmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUpcomingAppointments503JSONResponse ServiceUnavailableBody
+
+func (response ListUpcomingAppointments503JSONResponse) VisitListUpcomingAppointmentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1205,6 +1284,9 @@ type StrictServerInterface interface {
 	// (POST /api/appointments)
 	CreateAppointment(ctx context.Context, request CreateAppointmentRequestObject) (CreateAppointmentResponseObject, error)
 
+	// (GET /api/appointments/upcoming)
+	ListUpcomingAppointments(ctx context.Context, request ListUpcomingAppointmentsRequestObject) (ListUpcomingAppointmentsResponseObject, error)
+
 	// (GET /api/meeting-types)
 	ListMeetingTypes(ctx context.Context, request ListMeetingTypesRequestObject) (ListMeetingTypesResponseObject, error)
 
@@ -1281,6 +1363,30 @@ func (sh *strictHandler) CreateAppointment(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateAppointmentResponseObject); ok {
 		if err := validResponse.VisitCreateAppointmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUpcomingAppointments operation middleware
+func (sh *strictHandler) ListUpcomingAppointments(w http.ResponseWriter, r *http.Request) {
+	var request ListUpcomingAppointmentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListUpcomingAppointments(ctx, request.(ListUpcomingAppointmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUpcomingAppointments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUpcomingAppointmentsResponseObject); ok {
+		if err := validResponse.VisitListUpcomingAppointmentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1374,28 +1480,29 @@ func (sh *strictHandler) GetMeetingTypeAvailability(w http.ResponseWriter, r *ht
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7FnbbuM2E34Vgf9e/AWUWM6hwOqm2GMRYLMtutneGK5Ai2ObW4rUkqMkRup3L0jJNmXLkRyrBQr4ypbE",
-	"4Xxz/IbSE0lVlisJEg2Jn4hJ55BR9/dNnisuMQOJ9jLXKgeNHNxDRhHs71TpjCKJyxshwUUOJCYGNZcz",
-	"sgwJSGbXvdIwJTH532CjblDpGtwqk6qHO56BFZgVYPBDRrmwcjv7ucefaQaNT7lTlnH5CeQM5yQeNkDK",
-	"AJDL2Z273wLNW7oMiUGq8RBzliHR8L3gGhiJRxZeXX248lu5c+ku38iaP8ZrY9TkG6RoIb25p1zQCRcc",
-	"F01hWrhfjpCZNuD+Vu/pwrmKPt6UosOr0PrVu6qgUK3pYsdSp7gN73vaCLljZhmhsLtxX4Ry+ltQl8Fw",
-	"Ozehf6eBIniVcSPzwmUEZYwjV5KKX2vmSGUfW0UvMTMkj2czddZcBS8tEi8Bb1jjimPzvK5hJ8kPSO+P",
-	"HAT7oLXSu5mSKuYMBFlkVusaQUi4vKeCswTLIkOlEqGcP7PCYDKBxHA5E5AILu2CQpoiz5VGYAkrNLWR",
-	"9LYBh29zXdkjlUwelP6Ty1nC6MLXyzPwLkvDxw1JPLX2+UYgR2FFGZhU87wCssJ0y2WBYEh4tItXELYi",
-	"V+IJS982BeRGImhJhYvJW8UW7XHhlUgCVqYdwzO6nTt/g+/Woq7KyxDoUugI7bd12tgqZy9cTRW1HcAN",
-	"wuF1eBmFP0YblbLIJqA701mZMfFTi12Oe7plV4v1L+95/Tup3iC/GSXPP6/d19EzvTjls8KPqpCsW1ZW",
-	"1ev6UyIVJlMre0xybpqxVU7RlhyJyR///ykeRcPxKDp7Pf7rYhSdXY5/iEfR2XV561UTs3oFdqfUJ6pn",
-	"0M2sqsiSiWKLxDVdK3uEWV9A3/MUvkpajg2iIxBTyiXFRvAYFEI1jMAHT7bHsqo/IzbB/LohsVtgnNq0",
-	"7OYun/4yK1oS58s99rvtua58PlIuCg3tGO7XIsmUcgFsP192n/q88WFZm19bBkEHbq1t10K7nsupcs2l",
-	"7DLk7SLwBsPgFykWJCT3oI3rdyQ6j84jC0PlIGnOSUwu3a3Q1uvc2TKgOR/QzS7uZq6MSxvrPecgO7Xt",
-	"jqIkXNXfKuipklid3mieC5466YHtkpuzXpsL94y8y7rLUBfgbphcSVNG+CIa9obCt9OprnEJuZtDUBkf",
-	"zKkJTJGmAAxYQCULaCDhIdBgVKFTcAsmADJInWksoCag9nEh8NwG6CqKegPeMLPswW97FuggVYVggVQY",
-	"FJKBNmgtQM8+VkCAKqgGm8AsJNLHCvdVb7j3UVsLeCot8imvYwa29n4F9PVBQFuavVDYS6d/Pq9SJaeC",
-	"p2iCB45zZ15aaG1r3SBFCNQ0wLUrSjuHl70FZB8pN6B+J7hFBau+dzW87g3GXpLpguPiojccuwzTAcB1",
-	"r4W9fRBqAPClLAsPQH8JsWc22oOCpxB4NXJu1y3DknCqadRN0a7CZtBAOJ+4Qa8rGLLT7g9zbicC33oB",
-	"t0Xa3Xng/BT+nfCHz04Wt7XXlP/EZLFzpPyXZ4pabp1min0zRZ9UzYpSFhL/BHwi7BNhnwj7pYQ9eKq9",
-	"C14O6NYnoUY2/xl8Mq99RbLnUU0zQNCGxKMnwi0me0YlIZHuq8LO6+d61w49jzz79nI5PnKI6Po96/Bh",
-	"4T9zmDrVSL1Glsu/BwA=",
+	"7FnbbuM2EP0Vgd2HFlBsOZcCq5dir0WAJC2apC+GK9Di2OaWIrW8JDFS/3tBSrYpW47kWF1gCz8lljia",
+	"c+bCOZSeUSqyXHDgWqH4Gal0Bhl2/77Lc0G5zoBr+zOXIgepKbibBGuwfydCZlijuLgQIj3PAcVIaUn5",
+	"FC1CBJzYdW8kTFCMfuiv3fVLX/1roVLxeEczsAZTA0p/yjBl1m7ree72Dc6g9i51zjLKr4BP9QzFgxpI",
+	"GYCmfHrnrjdA85YuQqQ0lnofOosQSfhqqASC4qGFV3UfLuNWPLkIl0+yEo/RiowYf4FUW0jvHjBleEwZ",
+	"1fO6NM3dX6ohU03A/Ud9xHMXKvx0WZgOzkMbV+9XCQVLiedbTJ3jJrwfcS3klpWlmNDtyd0y4fw3oC6S",
+	"4Z5ch/6DBKzB64xLnhtXEZgQqqngmP1eocOFvW0dvYZmiJ5OpuKkvgte2yReAV6S2hWH1nnVw1aR71He",
+	"nykw8klKIbcrJRXEEQRuMut1hSBElD9gRkmiiybTQiRMuHhmRulkDImifMogYZTbBYYrk+dCaiAJMRLb",
+	"THqPAYdv/bvkwwVPHoX8m/JpQvDc90sz8H4WxEc1RTyx/HwSmmpmTQmoVNK8BLLEdE250aBQeHCIlxA2",
+	"MlfgCYvY1iXkkmuQHDOXk/eCzJvzQkuTBKxNM4YXfLtw/gFfLaO2zosUyMLoAO/X1bGx0c5euuo6ajOB",
+	"a4SDi/AsCn+O1i65ycYgW4+zomLi5wZebva0q64G9q/f87oPUnWD/KIE792swtcyMp0E5Uboz8Jw0q4q",
+	"y+51+1PChU4m1vaQ4lxvxtY51rblUIz++vGXeBgNRsPo5O3on9NhdHI2+ikeRicXxaU3dZPVa7A7Ia6w",
+	"nEI7WmWTJWNB5onbdK3tAbRuQT7QFO45LmQDawlEFXaJWRsegoKJGgm8t7I9dKr6GrEO5v16iF0DodiW",
+	"Zbtw+eMvs6bF4Hx9xO7zVGSUT/+3ZwiqPhgpS1rl3bEQDDD/ro8YPrO6xP5ph6nbFz9jyoyE5uJ6WJkk",
+	"E0wZkN1CqL2c93ThonIwaVD4DtzK2zZDu57yiXBpLcYHej8PvDoOfuNsjkL0AFK5QYaiXtSLLAyRA8c5",
+	"RTE6c5dCuxHPHJc+zmkfr5/iLuZCuVTb6LkAWTm+fcZA4XJjXXZzKrguaw/nOaOps+7b8bc+xDeFcMdZ",
+	"ZlENmZYG3AWVC66KDJ9Gg85Q+Dyd64pIQHczCErywQyrQJk0BSBAAsxJgAMOj4EEJYxMwS0YA/AgddRI",
+	"gFWA7W3DdM8m6DyKOgNeI0Z34LfDCGSQCsNIwIUODCcglbYMtMePGAi0CErFGqg51/ipxH3eGe5dmqUB",
+	"POYW+YRWMQNZRb8E+nYvoA1TnAndyQh/ua5SwSeMploFj1TPHL202AIDpbGGQEwCvQpFwXNw1llCdqmt",
+	"GtQfGLWoYLnvnQ8uOoOxUz20wXF62hmO7QnTAsBFp429ecKtAXBbtIUHoLuC2CF6d6CgKQRej/TsukW4",
+	"PXD6ptRk1v0UagbPFVW6RrgptLX97xfsVgO9xnHN67r286F3LIudZVHKQ3dqVi+Wgzcsvk0ZbKjhY/o7",
+	"TH/4ouC8rpwZ/gvBufUK6RtLzUptHaXmLqnZpYIjprCFxH/jddRxRx131HGvHdj958q3n0Ufb3wCrp3m",
+	"v4I/zCtfjUOUY4kz0CAViofPiFpM9tUFChF3r8m2PjdVd+3Qi8iLL84WowNFRNvv1/uLhe/mjH3skWqP",
+	"LBb/DgA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
