@@ -326,3 +326,98 @@ func TestAppointmentFailedCommitIsNotSuccess(t *testing.T) {
 	}
 	wantAppointmentCount(t, db, 0)
 }
+
+func TestAppointmentPostBody(t *testing.T) {
+	valid := appointmentBody("a", "2026-12-15", "10:00")
+	type bodyCase struct {
+		name, body, media string
+		status            int
+		code, field       string
+	}
+	tests := []bodyCase{
+		{"valid", valid, "application/json; charset=utf-8", 201, "", ""},
+		{"end supplied", strings.TrimSuffix(valid, "}") + `,"end":"17:00"}`, "application/json", 400, "invalid_request", ""},
+		{"second JSON value", valid + " {}", "application/json", 400, "invalid_request", ""},
+		{"empty body", "", "", 400, "invalid_request", ""},
+		{"malformed JSON", "{", "application/json", 400, "invalid_request", ""},
+		{"array", "[]", "application/json", 400, "invalid_request", ""},
+		{"null", "null", "application/json", 400, "invalid_request", ""},
+		{"missing media type", valid, "", 415, "unsupported_media_type", ""},
+		{"unsupported media type", valid, "text/plain", 415, "unsupported_media_type", ""},
+	}
+	var object map[string]any
+	if err := json.Unmarshal([]byte(valid), &object); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"meetingTypeId", "date", "start", "guestName", "guestEmail"} {
+		for _, reason := range []string{"required", "invalid_type"} {
+			original := object[field]
+			if reason == "required" {
+				delete(object, field)
+			} else {
+				object[field] = nil
+			}
+			b, err := json.Marshal(object)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tests = append(tests, bodyCase{field + " " + reason, string(b), "application/json", 422, reason, field})
+			object[field] = original
+		}
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			db, server := appointmentFixture(t)
+			reply, err := postAppointment(server.Client(), server.URL, test.media, strings.NewReader(test.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch test.status {
+			case 201:
+				if reply.status != 201 || reply.body["end"] != "11:00" {
+					t.Errorf("creation: %v", reply)
+				}
+				wantAppointmentCount(t, db, 1)
+			case 422:
+				wantFieldError(t, reply, test.field, test.code)
+				wantAppointmentCount(t, db, 0)
+			default:
+				if reply.status != test.status || !reflect.DeepEqual(reply.body, map[string]any{"code": test.code}) {
+					t.Errorf("got %d %v, want %d %s", reply.status, reply.body, test.status, test.code)
+				}
+				wantAppointmentCount(t, db, 0)
+			}
+		})
+	}
+}
+
+func TestAppointmentActualByteLimit(t *testing.T) {
+	for _, size := range []int{16384, 16385} {
+		for _, chunked := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/chunked=%t", size, chunked), func(t *testing.T) {
+				db, server := appointmentFixture(t)
+				valid := appointmentBody("a", "2026-12-15", "10:00")
+				var body io.Reader = strings.NewReader(valid + strings.Repeat(" ", size-len(valid)))
+				if chunked {
+					// net/http streams readers of unknown length with chunked encoding.
+					body = struct{ io.Reader }{body}
+				}
+				reply, err := postAppointment(server.Client(), server.URL, "application/json", body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if size == 16384 {
+					if reply.status != 201 || reply.body["end"] != "11:00" {
+						t.Errorf("at limit: %v", reply)
+					}
+					wantAppointmentCount(t, db, 1)
+				} else {
+					if reply.status != 413 || !reflect.DeepEqual(reply.body, map[string]any{"code": "request_body_too_large"}) {
+						t.Errorf("over limit: %v", reply)
+					}
+					wantAppointmentCount(t, db, 0)
+				}
+			})
+		}
+	}
+}
