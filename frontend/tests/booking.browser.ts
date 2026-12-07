@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { chromium, type Locator } from 'playwright-core'
 import { startServer } from './testServer.ts'
+import { checkScrollLayout } from './scrollLayout.ts'
 import { displayDate } from '../src/lib/calendarTime.ts'
 
 async function checkValidationLayout(form: Locator, submit: Locator, fields: number) {
@@ -42,6 +43,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   const email = 'guest@example.org'
 
   await page.goto('/')
+  await checkScrollLayout(page)
   await page.getByRole('link', { name: 'Управление' }).click()
   await page.getByText('Вы ещё не создали ни одного формата встречи').waitFor()
   const headingTop = () => page.getByRole('heading', { level: 1 }).evaluate(el => el.getBoundingClientRect().top)
@@ -95,11 +97,13 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await day.click()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await page.getByRole('button', { name: '10:00', exact: true }).click()
+  await checkScrollLayout(page)
   await checkValidationLayout(page.locator('form'), page.getByRole('button', { name: 'Перейти к подтверждению' }), 2)
   await page.getByLabel('Имя', { exact: true }).fill(name)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Перейти к подтверждению' }).click()
   await page.waitForURL(`${timeUrl}/confirm`)
+  await checkScrollLayout(page)
   await page.goBack()
   assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), email)
   await page.goForward()

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { seedCatalog } from './catalogFixture.ts'
 import { startServer } from './testServer.ts'
+import { checkScrollLayout } from './scrollLayout.ts'
 
 test('перенаправление на пустой JSON-каталог показывает ошибку чтения', async (context) => {
   const server = await startServer()
@@ -53,3 +54,33 @@ test('гость видит оба типа встречи по прямой с�
   assert.equal(await cards.nth(1).getByRole('heading').innerText(), 'Новая  встреча')
   assert.equal(await page.getByText('Разбор резюме', { exact: true }).count(), 0)
 })
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 800 }]) {
+  test(`длинные списки прокручиваются отдельно от навигации — ${viewport.width}×${viewport.height}`, async context => {
+    const server = await startServer()
+    context.after(server.close)
+    const browser = await chromium.launch()
+    context.after(() => browser.close())
+    const page = await browser.newPage({ baseURL: server.address, viewport })
+    const formats = Array.from({ length: 16 }, (_, i) => ({
+      id: String(i), title: `Консультация ${i + 1}`, description: 'Обсуждение проекта', durationMinutes: 30,
+    }))
+    await page.route('/api/meeting-types', route => route.fulfill({ json: formats }))
+    await page.route('/api/appointments/upcoming', route => route.fulfill({ json: formats.map(meetingType => ({
+      id: meetingType.id, meetingType, date: '2026-12-10', start: '10:00', end: '10:30',
+      guestName: 'Тестовый Гость', guestEmail: 'guest@example.org', isCurrent: false,
+    })) }))
+    for (const path of ['/book', '/manage']) {
+      await page.goto(path)
+      await page.getByRole('listitem').last().waitFor()
+      await checkScrollLayout(page, true)
+    }
+    const tabs = page.getByRole('tab')
+    const lastTab = (await tabs.last().boundingBox())!
+    const create = (await page.getByRole('button', { name: 'Создать формат' }).boundingBox())!
+    assert.ok(lastTab.x + lastTab.width <= create.x || lastTab.y + lastTab.height <= create.y)
+    await tabs.last().click()
+    await page.getByText('guest@example.org').first().waitFor()
+    await checkScrollLayout(page, true)
+  })
+}

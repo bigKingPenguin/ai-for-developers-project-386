@@ -43,7 +43,7 @@ watch([() => props.id, state], () => {
 </script>
 
 <template>
-  <div class="w-full" :class="{ 'mt-6': !owner }">
+  <div class="w-full">
     <p v-if="!id && typeMissing" role="status">Этот формат встречи недоступен. Выберите другой формат встречи.</p>
     <KeepAlive :key="draftCacheKey" :max="1">
       <MeetingAvailability v-if="selectedType" :key="selectedType.id" :meeting-type="selectedType" :confirming="!!confirming"

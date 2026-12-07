@@ -153,3 +153,14 @@ input[data-slot=input]:is(:autofill, :-webkit-autofill) {
   caret-color: var(--foreground);
   box-shadow: inset 0 0 0 1000px var(--card), var(--tw-ring-shadow, 0 0 #0000);
 }
+
+/* Keep the content usable in short viewports, including landscape phones. */
+@media (max-height: 32rem) {
+  header .page-container, footer { @apply py-1; }
+  .page-heading, .management-toolbar { @apply pt-1; }
+  .page-heading > a { @apply mb-1; }
+  .page-heading h1, .home-heading h1 { @apply text-2xl; }
+  .home-heading { @apply py-2; }
+  .home-heading img { @apply mb-1 size-10; }
+  .home-heading p { @apply mt-1; }
+}
