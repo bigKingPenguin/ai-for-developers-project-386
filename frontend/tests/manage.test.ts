@@ -126,7 +126,7 @@ test('после создания владелец видит успех; при
   button('Попробовать снова').click()
   await vi.waitFor(() => expect(text()).toContain(item.description))
   expect(text()).toContain('30 минут')
-  expect(button('Выбрать')).toBeUndefined()
+  expect(document.querySelector('main li a')).toBeNull()
   expect(create).toHaveBeenCalledTimes(1)
   expect(list).toHaveBeenCalledTimes(3)
   await openForm()

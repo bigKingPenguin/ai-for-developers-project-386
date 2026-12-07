@@ -6,6 +6,8 @@ import { calendarDateMillis, displayDate, isWorkday, isWorkingSlot } from '../li
 import { validateContacts } from '../lib/guestContacts'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
+import { CalendarDays, User } from '@lucide/vue'
+import MeetingTypeInfo from './MeetingTypeInfo.vue'
 
 const { state, load } = useList<UpcomingAppointment>(listUpcomingAppointments, usableUpcoming)
 
@@ -31,25 +33,24 @@ function usableUpcoming(item: UpcomingAppointment | null) {
       <p class="text-base font-semibold">Предстоящих встреч нет</p>
       <p class="text-sm text-muted-foreground">Здесь появятся встречи, на которые запишутся гости.</p>
     </div>
-    <template v-else>
-      <p class="mb-4">Часовой пояс: МСК (UTC+3)</p>
-      <ol class="space-y-3">
-        <li v-for="appointment in state.items" :key="appointment.id">
-          <Card class="gap-4 p-5 wrap-anywhere sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1fr)]">
-            <div>
-              <p class="mb-2 text-sm font-medium">{{ displayDate(appointment.date) }} · {{ appointment.start }}–{{ appointment.end }}</p>
-              <strong v-if="appointment.isCurrent">Сейчас</strong>
-              <h2 class="text-xl font-semibold whitespace-pre-wrap">{{ appointment.meetingType.title }}</h2>
-              <p class="mt-1 whitespace-pre-wrap">{{ appointment.meetingType.description }}</p>
-            </div>
-            <div class="border-t pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
-              <p class="mb-1 text-sm text-muted-foreground">Контакты гостя</p>
-              <p class="whitespace-pre-wrap">{{ appointment.guestName }}</p>
-              <p>{{ appointment.guestEmail }}</p>
-            </div>
-          </Card>
-        </li>
-      </ol>
-    </template>
+    <ol v-else class="space-y-3">
+      <li v-for="appointment in state.items" :key="appointment.id">
+        <Card class="gap-4 p-5">
+          <MeetingTypeInfo :meeting-type="appointment.meetingType" />
+          <div class="space-y-2 border-t pt-4 text-sm">
+            <p class="flex items-start gap-2">
+              <CalendarDays class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span>{{ displayDate(appointment.date) }} · <span class="whitespace-nowrap">{{ appointment.start }}–{{ appointment.end }}</span> <span class="whitespace-nowrap text-muted-foreground">МСК (UTC+3)</span>
+                <strong v-if="appointment.isCurrent" class="ml-1">Сейчас</strong>
+              </span>
+            </p>
+            <p class="flex items-start gap-2">
+              <User class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span class="min-w-0 wrap-anywhere"><span class="whitespace-pre-wrap">{{ appointment.guestName }}</span> · <span class="text-muted-foreground">{{ appointment.guestEmail }}</span></span>
+            </p>
+          </div>
+        </Card>
+      </li>
+    </ol>
   </section>
 </template>

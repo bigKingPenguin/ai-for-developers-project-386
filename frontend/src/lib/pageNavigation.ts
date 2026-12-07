@@ -4,6 +4,10 @@ import { matchSectionPath, timePath } from '../sectionPaths'
 
 export type SubmissionState = 'idle' | 'pending' | 'unknown'
 
+export function isPlainLinkClick(event: MouseEvent) {
+  return !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+}
+
 export function usePageNavigation(submission: Ref<SubmissionState>) {
   const initial = matchSectionPath(location.pathname)
   let position = history.state?.position ?? 0
@@ -41,7 +45,7 @@ export function usePageNavigation(submission: Ref<SubmissionState>) {
   })
 
   function follow(event: MouseEvent, path: string) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
+    if (!isPlainLinkClick(event)) return
     event.preventDefault()
     navigate(path)
   }

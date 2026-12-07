@@ -31,7 +31,8 @@ test('Tab последовательно выделяет ссылки и кно
       await page.keyboard.press('Tab')
       const focus = await control.evaluate(async (element) => {
         await Promise.all(element.getAnimations().map(animation => animation.finished))
-        const style = getComputedStyle(element)
+        const isTab = element.getAttribute('role') === 'tab'
+        const style = getComputedStyle(isTab ? element.querySelector('span')! : element)
         // Обводка с отступом находится на фоне карточки или самой страницы.
         const card = element.closest('[data-slot="card"]')
         const canvas = document.createElement('canvas').getContext('2d')!
@@ -45,13 +46,14 @@ test('Tab последовательно выделяет ссылки и кно
         canvas.fillRect(1, 0, 1, 1)
         return {
           visible: element.matches(':focus-visible'),
+          isTab,
           outline: [style.outlineStyle, style.outlineWidth, style.outlineOffset],
           background: [...canvas.getImageData(0, 0, 1, 1).data],
           stroke: [...canvas.getImageData(1, 0, 1, 1).data],
         }
       })
       assert.ok(focus.visible, `${path}: ${label}`)
-      assert.deepEqual(focus.outline, ['solid', '2px', '2px'])
+      assert.deepEqual(focus.outline, ['solid', focus.isTab ? '1px' : '2px', '2px'])
       const background = luminance(focus.background)
       const stroke = luminance(focus.stroke)
       const contrast = (Math.max(background, stroke) + 0.05) / (Math.min(background, stroke) + 0.05)
@@ -113,6 +115,16 @@ test('выбранный раздел управления выделен до �
   await page.getByRole('tabpanel', { name: 'Предстоящие встречи' }).waitFor()
   assert.equal(await active.innerText(), 'Предстоящие встречи')
   assert.ok(await active.evaluate(el => el === document.activeElement))
-  assert.ok(await active.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) > 0))
+  assert.ok(await active.evaluate(el => {
+    const label = el.querySelector('span')!
+    const ring = getComputedStyle(label)
+    return el.matches(':focus-visible') && ring.outlineStyle === 'solid' && parseFloat(ring.borderRadius) > 0 &&
+      label.getBoundingClientRect().bottom + parseFloat(ring.outlineOffset) + parseFloat(ring.outlineWidth) <
+      el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).borderBottomWidth)
+  }))
   assert.deepEqual(await colors(), [idle, selected])
+  await group.getByRole('tab', { name: 'Форматы встреч' }).click()
+  assert.ok(await active.evaluate(el => el.matches(':focus') && !el.matches(':focus-visible') &&
+    getComputedStyle(el.querySelector('span')!).outlineStyle === 'none'))
+  assert.deepEqual(await colors(), [selected, idle])
 })

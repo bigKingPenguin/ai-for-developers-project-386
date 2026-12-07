@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { ChevronRight } from '@lucide/vue'
 import { Button } from './ui/button'
 import { Card } from './ui/card'
 import MeetingAvailability from './MeetingAvailability.vue'
+import MeetingTypeInfo from './MeetingTypeInfo.vue'
 import { listMeetingTypes, type MeetingType } from '../api/generated'
 import { usableMeetingType } from '../meetingType'
 import { useList } from '../lib/useList'
 import { timePath } from '../sectionPaths'
-import type { SubmissionState } from '../lib/pageNavigation'
+import { isPlainLinkClick, type SubmissionState } from '../lib/pageNavigation'
 
 const props = defineProps<{ owner?: boolean, id?: string, confirming?: boolean }>()
 const emit = defineEmits<{ navigate: [path: string, replace?: boolean], submission: [state: SubmissionState] }>()
@@ -17,7 +19,9 @@ const selectedType = computed(() => state.value.status === 'ready' ? state.value
 const typeMissing = ref(false)
 const draftCacheKey = ref(0)
 
-function choose(type: MeetingType) {
+function choose(event: MouseEvent, type: MeetingType) {
+  if (!isPlainLinkClick(event)) return
+  event.preventDefault()
   typeMissing.value = false
   draftCacheKey.value++
   emit('navigate', timePath(type.id))
@@ -57,16 +61,18 @@ watch([() => props.id, state], () => {
     </div>
     <ul v-else-if="!id" class="space-y-3">
       <li v-for="type in state.items" :key="type.id">
-        <Card class="gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div class="min-w-0">
-            <h2 class="text-xl font-semibold whitespace-pre-wrap wrap-anywhere">{{ type.title }}</h2>
-            <p class="mt-1 whitespace-pre-wrap wrap-anywhere">{{ type.description }}</p>
-          </div>
-          <div class="flex shrink-0 items-center justify-between gap-5">
-            <p class="text-sm text-muted-foreground">{{ type.durationMinutes }} минут</p>
-            <Button v-if="!owner" :aria-label="`Выбрать: ${type.title}, ${type.description}, ${type.durationMinutes} минут`" @click="choose(type)">Выбрать</Button>
-          </div>
+        <Card v-if="owner" class="p-5">
+          <MeetingTypeInfo :meeting-type="type" />
         </Card>
+        <a v-else :href="timePath(type.id)" :aria-label="`${type.title}, ${type.description}, ${type.durationMinutes} минут`"
+          class="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          @click="choose($event, type)">
+          <Card class="p-5 transition-colors group-hover:bg-muted/50 group-hover:ring-foreground/25 group-active:bg-muted">
+            <MeetingTypeInfo :meeting-type="type">
+              <template #trailing><ChevronRight class="size-4" aria-hidden="true" /></template>
+            </MeetingTypeInfo>
+          </Card>
+        </a>
       </li>
     </ul>
   </div>

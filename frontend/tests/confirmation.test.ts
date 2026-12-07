@@ -26,6 +26,8 @@ async function click(label: string) {
   button(label).click()
   await nextTick()
 }
+const formatLink = () => document.querySelector<HTMLAnchorElement>('main li a[href="/book/m"]')
+
 async function openForm() {
   history.replaceState(null, '', '/book')
   document.body.innerHTML = '<div id="app"></div>'
@@ -33,8 +35,8 @@ async function openForm() {
   sdk.getMeetingTypeAvailability.mockResolvedValue(success({ days }))
   app = createApp(App)
   app.mount('#app')
-  await vi.waitFor(() => button('Выбрать'))
-  await click('Выбрать')
+  await vi.waitFor(() => expect(formatLink()).not.toBeNull())
+  formatLink()!.click()
   await vi.waitFor(() => button(date))
   await click(date)
   await click('11:00')
@@ -114,7 +116,7 @@ test('гость сверяет сведения, исправляет конт�
   expect(document.body.textContent).toContain('14 декабря, понедельник · 11:00–11:30 МСК')
   expect(location.pathname).toBe('/book')
   expect(text()).not.toContain(confirm)
-  expect(button('Выбрать')).toBeDefined()
+  expect(formatLink()).not.toBeNull()
 })
 
 const unknown = 'Возможно, запись уже создана'
@@ -124,8 +126,8 @@ test('после неизвестного результата явный выб
   await click(confirm)
   await vi.waitFor(() => expect(text()).toContain(unknown))
   document.querySelector<HTMLAnchorElement>('main a')!.click()
-  await vi.waitFor(() => button('Выбрать'))
-  await click('Выбрать')
+  await vi.waitFor(() => expect(formatLink()).not.toBeNull())
+  formatLink()!.click()
   await vi.waitFor(() => button(date))
   expect(location.pathname).toBe('/book/m')
   expect(text()).not.toContain(unknown)
@@ -201,8 +203,7 @@ test.each(['та же дата', 'другая дата', 'пустое окно
   if (index < 0) {
     expect(text()).toContain('Нет свободного времени')
     document.querySelector<HTMLAnchorElement>('main a')!.click()
-    await vi.waitFor(() => button('Выбрать'))
-    expect(button('Выбрать')).toBeDefined()
+    await vi.waitFor(() => expect(formatLink()).not.toBeNull())
   } else {
     if (index === 1) await click(days[1].date)
     expect(button('12:00').getAttribute('aria-pressed')).toBe('false')

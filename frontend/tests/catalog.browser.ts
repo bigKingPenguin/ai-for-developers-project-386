@@ -34,11 +34,11 @@ test('гость видит оба типа встречи по прямой с�
   await page.getByText('Подготовка к собеседованию', { exact: true }).waitFor()
   const cards = page.getByRole('listitem')
   for (const [description, minutes] of [['Подготовка к собеседованию', 60], ['Разбор резюме', 30]]) {
-    await page.getByRole('button', { name: `Выбрать: Консультация, ${description}, ${minutes} минут`, exact: true }).waitFor()
+    await page.getByRole('link', { name: `Консультация, ${description}, ${minutes} минут`, exact: true }).waitFor()
   }
   assert.deepEqual((await cards.allInnerTexts()).map(text => text.split(/\n+/)), [
-    ['Консультация', 'Подготовка к собеседованию', '60 минут', 'Выбрать'],
-    ['Консультация', 'Разбор резюме', '30 минут', 'Выбрать'],
+    ['Консультация', '60 минут', 'Подготовка к собеседованию'],
+    ['Консультация', '30 минут', 'Разбор резюме'],
   ])
   const db = new DatabaseSync(dbPath)
   try {

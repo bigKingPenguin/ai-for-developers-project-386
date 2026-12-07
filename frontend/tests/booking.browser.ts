@@ -85,7 +85,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
 
   await page.goto('/book')
   const type = page.getByRole('listitem').filter({ hasText: description })
-  await type.getByRole('button', { name: 'Выбрать' }).click()
+  await type.getByRole('link', { name: `${title}, ${description}, 60 минут` }).press('Enter')
   await page.waitForURL(/\/book\/[^/]+$/)
   const timeUrl = page.url()
   await page.locator('[data-slot=calendar-grid]').waitFor()
@@ -104,7 +104,7 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), email)
   await page.goForward()
   const summary = [title, description, name, email]
-  for (const text of [...summary, date, '10:00–11:00', '60 минут', 'Часовой пояс: МСК (UTC+3)']) {
+  for (const text of [...summary, date, '10:00–11:00 МСК (UTC+3)', '60 минут']) {
     await page.getByText(text, { exact: true }).waitFor()
   }
   let release!: () => void
@@ -135,9 +135,8 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await page.getByRole('tab', { name: 'Предстоящие встречи' }).click()
   const appointment = page.getByRole('listitem')
   for (const text of summary) await appointment.getByText(text, { exact: true }).waitFor()
-  await appointment.getByText(`${date} · 10:00–11:00`, { exact: true }).waitFor()
+  await appointment.getByText(`${date} · 10:00–11:00 МСК (UTC+3)`, { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Создать формат' }).count(), 0)
-  await page.getByText('Часовой пояс: МСК (UTC+3)', { exact: true }).waitFor()
   assert.equal(await appointment.getByText('Сейчас', { exact: true }).count(), 0)
   assert.equal(await headingTop(), top)
 }

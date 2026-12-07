@@ -16,13 +16,13 @@ const forwardedProps = useForwardProps(delegatedProps)
   <TabsTrigger
     data-slot="tabs-trigger"
     :class="cn(
-      'inline-flex items-center justify-center px-2 text-sm font-medium hover:text-foreground focus-visible:rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50',
+      'group/tab inline-flex items-center justify-center px-2 text-sm font-medium hover:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50',
       'group-data-[variant=default]/tabs-list:rounded-md group-data-[variant=default]/tabs-list:aria-selected:bg-primary group-data-[variant=default]/tabs-list:aria-selected:text-primary-foreground',
       'group-data-[variant=line]/tabs-list:min-h-11 group-data-[variant=line]/tabs-list:border-b-2 group-data-[variant=line]/tabs-list:border-transparent group-data-[variant=line]/tabs-list:py-2 group-data-[variant=line]/tabs-list:leading-tight group-data-[variant=line]/tabs-list:aria-selected:border-primary group-data-[variant=line]/tabs-list:aria-selected:text-foreground',
       props.class,
     )"
     v-bind="forwardedProps"
   >
-    <slot />
+    <span class="rounded-sm group-focus-visible/tab:outline group-focus-visible/tab:outline-1 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-current"><slot /></span>
   </TabsTrigger>
 </template>

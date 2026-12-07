@@ -9,6 +9,7 @@ import type { SubmissionState } from '../lib/pageNavigation'
 import { createAppointment, getMeetingTypeAvailability, type CreateAppointmentInput, type AvailabilityDay, type MeetingType, type Slot } from '../api/generated'
 import { Button } from './ui/button'
 import GuestContactForm from './GuestContactForm.vue'
+import MeetingTypeInfo from './MeetingTypeInfo.vue'
 import { appointmentRecovery, usableAppointment } from '../lib/appointmentResult'
 import type { Contacts, ContactErrors } from '../lib/guestContacts'
 import { isCodeOnly, isJson } from '../meetingType'
@@ -144,17 +145,13 @@ onMounted(load)
 <template>
   <section class="space-y-5">
     <Card class="gap-2 p-5 wrap-anywhere">
-      <p class="text-sm text-muted-foreground">Формат встречи</p>
-      <h2 class="text-xl font-semibold whitespace-pre-wrap">{{ meetingType.title }}</h2>
-      <p class="whitespace-pre-wrap">{{ meetingType.description }}</p>
-      <p class="text-sm text-muted-foreground">{{ meetingType.durationMinutes }} минут</p>
-      <p class="text-sm text-muted-foreground">Часовой пояс: МСК (UTC+3)</p>
+      <MeetingTypeInfo :meeting-type="meetingType" />
       <template v-if="confirming && selectedDay && selectedSlot">
         <div class="mt-2 grid gap-5 border-t pt-4 sm:grid-cols-2">
           <div>
             <h3 class="mb-1 text-sm text-muted-foreground">Дата и время</h3>
             <p class="font-medium">{{ displayDate(selectedDay.date) }}</p>
-            <p>{{ selectedSlot.start }}–{{ selectedSlot.end }}</p>
+            <p>{{ selectedSlot.start }}–{{ selectedSlot.end }} <span class="whitespace-nowrap text-muted-foreground">МСК (UTC+3)</span></p>
           </div>
           <div>
             <h3 class="mb-1 text-sm text-muted-foreground">Контакты гостя</h3>
@@ -163,9 +160,9 @@ onMounted(load)
           </div>
         </div>
         <p v-if="result === 'unknown'" role="alert" class="mt-4 rounded-lg border border-destructive p-3">Не удалось подтвердить результат бронирования. Возможно, запись уже создана. Обратитесь к владельцу календаря, чтобы уточнить результат.</p>
-        <div v-else class="mt-4 flex flex-wrap items-center gap-3">
-          <Button :disabled="result === 'pending'" @click="confirm">{{ result === 'pending' ? 'Подтверждаем бронирование…' : 'Подтвердить бронирование' }}</Button>
+        <div v-else class="mt-4 flex flex-wrap items-center justify-end gap-3">
           <Button variant="ghost" :disabled="result === 'pending'" @click="editContacts">Изменить данные</Button>
+          <Button :disabled="result === 'pending'" @click="confirm">{{ result === 'pending' ? 'Подтверждаем бронирование…' : 'Подтвердить бронирование' }}</Button>
         </div>
       </template>
     </Card>
@@ -185,11 +182,14 @@ onMounted(load)
             :model-value="selectedDay ? parseDate(selectedDay.date) : undefined" @update:model-value="date => chooseDate(date?.toString())" />
         </div>
         <div class="border-t pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
-          <h2 class="mb-2 text-lg font-semibold">{{ selectedDay ? displayDate(selectedDay.date) : 'Доступное время' }}</h2>
+          <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 class="text-lg font-semibold">Доступное время</h2>
+            <span class="text-sm whitespace-nowrap text-muted-foreground">МСК (UTC+3)</span>
+          </div>
           <p v-if="state.days.every(day => !day.slots.length)" role="status" class="text-muted-foreground">Нет свободного времени. Выберите другой формат встречи.</p>
           <p v-else-if="!selectedDay" class="text-muted-foreground">Выберите дату, чтобы увидеть свободное время.</p>
           <template v-else>
-            <p class="mb-3 text-sm text-muted-foreground">Начало встречи · МСК</p>
+            <p class="mb-3 text-sm text-muted-foreground">{{ displayDate(selectedDay.date) }}</p>
             <div class="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
               <Button v-for="slot in selectedDay.slots" :key="slot.start" :aria-pressed="selectedSlot?.start === slot.start"
                 :variant="selectedSlot?.start === slot.start ? 'default' : 'outline'" @click="selectedSlot = slot">{{ slot.start }}</Button>

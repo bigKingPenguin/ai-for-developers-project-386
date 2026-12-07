@@ -53,8 +53,8 @@ async function selectSecondType() {
   openCatalog()
   await vi.waitFor(() => expect(text()).toContain('Резюме'))
   const second = document.querySelectorAll('li')[1]
-  const choose = second.querySelector('button')
-  expect(choose?.textContent.trim()).toBe('Выбрать')
+  const choose = second.querySelector('a')
+  expect(choose?.getAttribute('href')).toBe('/book/z')
   choose!.click()
 }
 
@@ -69,7 +69,7 @@ test('гость выбирает одноимённый тип по ID, дос�
   await selectSecondType()
   await vi.waitFor(() => expect(button('2026-12-27')).toBeDefined())
   expect(availability).toHaveBeenCalledWith(expect.objectContaining({ path: { meetingTypeId: 'z' } }))
-  expect(text()).toContain('Часовой пояс: МСК (UTC+3)')
+  expect(text()).toContain('МСК (UTC+3)')
   for (const day of days) expect((button(day.date).getAttribute('aria-disabled') === 'true')).toBe(!day.slots.length)
   button('2026-12-14').click()
   await vi.waitFor(() => button('11:00').click())
@@ -146,7 +146,7 @@ test('при 404 meeting_type_not_found гость выбирает тип из 
   await vi.waitFor(() => expect(text()).toContain('Знакомство'))
   expect(text()).toContain('Выберите другой формат встречи')
   expect(text()).not.toContain('Резюме')
-  expect(button('Выбрать').disabled).toBe(false)
+  expect(document.querySelector('main li a')?.getAttribute('href')).toBe('/book/new')
   expect(list).toHaveBeenCalledTimes(2)
   expect(availability).toHaveBeenCalledTimes(1)
 })
