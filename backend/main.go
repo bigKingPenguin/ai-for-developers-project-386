@@ -16,7 +16,11 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
+	defaultAddr := "127.0.0.1:8080"
+	if port := os.Getenv("PORT"); port != "" {
+		defaultAddr = net.JoinHostPort("0.0.0.0", port)
+	}
+	addr := flag.String("addr", defaultAddr, "HTTP listen address")
 	dir := flag.String("dir", "frontend/dist", "directory containing the built frontend")
 	flag.Parse()
 
