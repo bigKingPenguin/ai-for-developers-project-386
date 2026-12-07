@@ -55,12 +55,12 @@ func calendarDSN(absolute string) string {
 	return dsn.String()
 }
 
-type catalog struct {
+type calendarAPI struct {
 	db  *sql.DB
 	now func() time.Time
 }
 
-func (c catalog) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTypesRequestObject) (generated.ListMeetingTypesResponseObject, error) {
+func (c calendarAPI) ListMeetingTypes(ctx context.Context, _ generated.ListMeetingTypesRequestObject) (generated.ListMeetingTypesResponseObject, error) {
 	rows, err := c.db.QueryContext(ctx, `SELECT id, title, description, duration_minutes
 		FROM meeting_types ORDER BY created_at DESC, id DESC`)
 	if err != nil {

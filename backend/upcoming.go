@@ -8,7 +8,7 @@ import (
 	api "github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
 )
 
-func (c catalog) ListUpcomingAppointments(ctx context.Context, _ api.ListUpcomingAppointmentsRequestObject) (api.ListUpcomingAppointmentsResponseObject, error) {
+func (c calendarAPI) ListUpcomingAppointments(ctx context.Context, _ api.ListUpcomingAppointmentsRequestObject) (api.ListUpcomingAppointmentsResponseObject, error) {
 	now := c.now().Unix()
 	rows, err := c.db.QueryContext(ctx, `SELECT a.id, m.id, m.title, m.description, m.duration_minutes,
 		a.guest_name, a.guest_email, a.starts_at, a.ends_at

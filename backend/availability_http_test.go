@@ -19,7 +19,7 @@ func TestAvailabilityReadsSharedCalendar(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	now := func() time.Time { return time.Date(2026, 12, 13, 20, 59, 0, 0, time.UTC) }
 	mux := http.NewServeMux()
-	if err := registerAPI(mux, catalog{db: db, now: now}); err != nil {
+	if err := registerAPI(mux, calendarAPI{db: db, now: now}); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(mux)

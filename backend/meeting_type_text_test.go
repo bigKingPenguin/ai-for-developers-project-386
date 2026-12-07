@@ -32,7 +32,7 @@ func TestCreateMeetingTypeTextExamples(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	mux := http.NewServeMux()
-	if err := registerAPI(mux, catalog{db: db, now: time.Now}); err != nil {
+	if err := registerAPI(mux, calendarAPI{db: db, now: time.Now}); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range examples {

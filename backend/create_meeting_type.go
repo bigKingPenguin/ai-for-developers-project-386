@@ -15,7 +15,7 @@ import (
 	"golang.org/x/text/cases"
 )
 
-func (c catalog) CreateMeetingType(ctx context.Context, req generated.CreateMeetingTypeRequestObject) (generated.CreateMeetingTypeResponseObject, error) {
+func (c calendarAPI) CreateMeetingType(ctx context.Context, req generated.CreateMeetingTypeRequestObject) (generated.CreateMeetingTypeResponseObject, error) {
 	duration, code := meetingDuration(req.Body.DurationMinutes)
 	if code != "" {
 		return validationFailed(generated.FieldError{Field: generated.DurationMinutes, Code: code}), nil

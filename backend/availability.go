@@ -9,7 +9,7 @@ import (
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
 )
 
-func (c catalog) GetMeetingTypeAvailability(ctx context.Context, req generated.GetMeetingTypeAvailabilityRequestObject) (generated.GetMeetingTypeAvailabilityResponseObject, error) {
+func (c calendarAPI) GetMeetingTypeAvailability(ctx context.Context, req generated.GetMeetingTypeAvailabilityRequestObject) (generated.GetMeetingTypeAvailabilityResponseObject, error) {
 	var duration int
 	err := c.db.QueryRowContext(ctx, `SELECT duration_minutes FROM meeting_types WHERE id = ?`, req.MeetingTypeId).Scan(&duration)
 	if errors.Is(err, sql.ErrNoRows) {

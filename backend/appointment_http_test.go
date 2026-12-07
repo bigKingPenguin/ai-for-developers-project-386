@@ -30,7 +30,7 @@ func appointmentServerAt(t *testing.T, path string, now func() time.Time) (*sql.
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	mux := http.NewServeMux()
-	if err := registerAPI(mux, catalog{db: db, now: now}); err != nil {
+	if err := registerAPI(mux, calendarAPI{db: db, now: now}); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(mux)

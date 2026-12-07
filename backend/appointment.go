@@ -45,7 +45,7 @@ func appointmentFailure(err error) api.CreateAppointmentResponseObject {
 	return api.CreateAppointment500JSONResponse{Code: api.InternalError}
 }
 
-func (c catalog) CreateAppointment(ctx context.Context, req api.CreateAppointmentRequestObject) (api.CreateAppointmentResponseObject, error) {
+func (c calendarAPI) CreateAppointment(ctx context.Context, req api.CreateAppointmentRequestObject) (api.CreateAppointmentResponseObject, error) {
 	input := req.Body
 	switch {
 	case input.MeetingTypeId == "":

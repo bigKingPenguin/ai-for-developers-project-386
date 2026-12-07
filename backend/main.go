@@ -33,7 +33,7 @@ func main() {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	if err := registerAPI(mux, catalog{db: db, now: time.Now}); err != nil {
+	if err := registerAPI(mux, calendarAPI{db: db, now: time.Now}); err != nil {
 		log.Fatal(err)
 	}
 	dist := os.DirFS(*dir)
@@ -63,7 +63,7 @@ func main() {
 	log.Fatal(server.Serve(listener))
 }
 
-func registerAPI(mux *http.ServeMux, handler catalog) error {
+func registerAPI(mux *http.ServeMux, handler calendarAPI) error {
 	spec, err := generated.GetSpec()
 	if err != nil {
 		return err

@@ -141,7 +141,7 @@ func lockSetup(t *testing.T) *lockFixture {
 		return time.Unix(seconds, 0)
 	}
 	mux := http.NewServeMux()
-	if err := registerAPI(mux, catalog{db: serverDB, now: now}); err != nil {
+	if err := registerAPI(mux, calendarAPI{db: serverDB, now: now}); err != nil {
 		t.Fatal(err)
 	}
 	f.server = httptest.NewServer(mux)
