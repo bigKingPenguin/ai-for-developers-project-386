@@ -20,6 +20,12 @@ const hints: Record<Field, Partial<Record<FieldError['code'], string>>> = {
 }
 onMounted(() => dialog.value?.showModal())
 
+function cancel() {
+  if (saving.value) return
+  dialog.value?.close()
+  emit('close')
+}
+
 function isMeetingField(field: FieldError['field']): field is Field {
   return Object.hasOwn(hints, field)
 }
@@ -70,7 +76,7 @@ async function submit() {
 
 <template>
   <dialog ref="dialog" aria-labelledby="create-heading" class="m-auto w-11/12 max-w-md rounded-xl border bg-background p-6 text-left text-foreground backdrop:bg-black/50"
-    @cancel.prevent="!saving && emit('close')">
+    @cancel.prevent="cancel">
     <h2 id="create-heading" class="text-xl font-semibold">Создать тип встречи</h2>
     <form class="mt-4 grid gap-4" @submit.prevent="submit">
       <label class="grid gap-1">Название
@@ -93,7 +99,7 @@ async function submit() {
       <p v-if="message" role="alert">{{ message }}</p>
       <div class="flex gap-2">
         <Button type="submit" :disabled="saving">{{ saving ? 'Сохраняем…' : 'Сохранить' }}</Button>
-        <Button type="button" variant="outline" :disabled="saving" @click="emit('close')">Отмена</Button>
+        <Button type="button" variant="outline" :disabled="saving" @click="cancel">Отмена</Button>
       </div>
     </form>
   </dialog>

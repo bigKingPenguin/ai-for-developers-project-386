@@ -32,6 +32,8 @@ test('структура тела, тип содержимого и ошибки
   const server = await startServer()
   onTestFinished(server.close)
   const url = `${server.address}/api/meeting-types`
+  const repeatedTitle = `{"title":"Первое",${JSON.stringify(valid).slice(1)}`
+  expect(await post(url, repeatedTitle, json)).toEqual({ status: 400, type: json, body: { code: 'invalid_request' } })
   for (const raw of ['', 'null', '[]', '"текст"', '3', '{', `${JSON.stringify(valid)} {}`, JSON.stringify({ ...valid, id: 'my-id' })]) {
     expect(await post(url, raw, json), raw).toEqual({ status: 400, type: json, body: { code: 'invalid_request' } })
   }
@@ -60,12 +62,16 @@ test('структура тела, тип содержимого и ошибки
       status: 422, type: json, body: fieldError('durationMinutes', code),
     })
   }
-  // Это дробь в JSON, даже если преобразование во float64 округлило бы её до 30.
-  expect(await post(url, JSON.stringify(valid).replace(':30}', ':30.00000000000000001}'), json)).toEqual({
-    status: 422, type: json, body: fieldError('durationMinutes', 'invalid_type'),
-  })
+  for (const [encoded, code] of [
+    ['30.00000000000000001', 'invalid_type'], ['1e1000001', 'unsupported_duration'],
+    ['1e999999999999999999999', 'unsupported_duration'], ['1e-999999999999999999999', 'invalid_type'],
+    ['-0.00e-999999999999999999999', 'unsupported_duration'], ['-300e-1', 'unsupported_duration'],
+  ]) {
+    const raw = JSON.stringify(valid).replace(':30}', `:${encoded}}`)
+    expect(await post(url, raw, json), encoded).toEqual({ status: 422, type: json, body: fieldError('durationMinutes', code) })
+  }
   expect(await (await fetch(url)).json()).toEqual([])
-  for (const [encoded, minutes] of [['3e1', 30], ['60.00', 60]] as const) {
+  for (const [encoded, minutes] of [['3e1', 30], ['60.00', 60], [`15${'0'.repeat(12000)}E-12000`, 15]] as const) {
     const raw = JSON.stringify(valid).replace(':30}', `:${encoded}}`)
     expect(await post(url, raw, json)).toEqual({ status: 201, type: json, body: { ...valid, durationMinutes: minutes, id: expect.any(String) } })
   }

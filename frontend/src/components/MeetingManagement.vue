@@ -17,8 +17,8 @@ function created() {
 <template>
   <div class="mt-6 w-full">
     <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Раздел управления">
-      <Button variant="outline" :aria-pressed="section === 'types'" @click="section = 'types'">Типы встреч</Button>
-      <Button variant="outline" :aria-pressed="section === 'upcoming'" @click="section = 'upcoming'">Предстоящие встречи</Button>
+      <Button :variant="section === 'types' ? 'default' : 'outline'" :aria-pressed="section === 'types'" @click="section = 'types'">Типы встреч</Button>
+      <Button :variant="section === 'upcoming' ? 'default' : 'outline'" :aria-pressed="section === 'upcoming'" @click="section = 'upcoming'">Предстоящие встречи</Button>
     </div>
     <template v-if="section === 'types'">
       <Button class="mt-5" @click="editing = true">Создать тип</Button>
