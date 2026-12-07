@@ -27,17 +27,17 @@ const result = ref<SubmissionState>('idle')
 watch(result, value => emit('submission', value), { flush: 'sync' })
 const reviewed = ref(false)
 const path = timePath(props.meetingType.id)
-let active = true
+const active = ref(true)
 function guardStep() {
-  if (!active) return
+  if (!active.value) return
   if (result.value === 'unknown' && !props.confirming) emit('navigate', `${path}/confirm`, true)
   else if (props.confirming && !reviewed.value) emit('navigate', path, true)
 }
 watch(() => props.confirming, guardStep)
 watch([contacts, selectedSlot], () => { reviewed.value = false }, { deep: true, flush: 'sync' })
-onDeactivated(() => { active = false })
+onDeactivated(() => { active.value = false })
 onActivated(() => {
-  active = true
+  active.value = true
   emit('submission', result.value)
   guardStep()
 })
@@ -110,7 +110,7 @@ async function load() {
       redirect: 'error',
     })
     if (response?.status === 404 && isJson(response) && error?.code === 'meeting_type_not_found' && isCodeOnly(error)) {
-      if (active) emit('missing')
+      if (active.value) emit('missing')
       else state.value = { status: 'error' }
       return
     }
@@ -172,16 +172,16 @@ onMounted(load)
         <p role="alert">Не удалось загрузить доступное время</p>
         <Button variant="outline" @click="load">Попробовать снова</Button>
       </div>
-      <Card v-else class="grid gap-6 p-4 sm:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)] sm:p-6">
+      <Card v-else class="grid gap-6 p-4 sm:p-6 md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
         <div class="min-w-0">
           <h2 class="mb-5 text-lg font-semibold">Выберите дату</h2>
-          <Calendar locale="ru-RU" weekday-format="short" :week-starts-on="1" prevent-deselect
+          <Calendar v-if="active" locale="ru-RU" weekday-format="short" :week-starts-on="1" prevent-deselect
             :default-placeholder="parseDate(selectedDay?.date ?? state.days[0].date)"
             :min-value="parseDate(state.days[0].date)" :max-value="parseDate(state.days[state.days.length - 1].date)"
             :is-date-disabled="date => state.status !== 'ready' || !state.days.some(day => day.date === date.toString() && day.slots.length)"
             :model-value="selectedDay ? parseDate(selectedDay.date) : undefined" @update:model-value="date => chooseDate(date?.toString())" />
         </div>
-        <div class="border-t pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+        <div class="border-t pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
           <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 class="text-lg font-semibold">Доступное время</h2>
             <span class="text-sm whitespace-nowrap text-muted-foreground">МСК (UTC+3)</span>
@@ -192,6 +192,7 @@ onMounted(load)
             <p class="mb-3 text-sm text-muted-foreground">{{ displayDate(selectedDay.date) }}</p>
             <div class="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
               <Button v-for="slot in selectedDay.slots" :key="slot.start" :aria-pressed="selectedSlot?.start === slot.start"
+                class="not-aria-pressed:hover:border-primary not-aria-pressed:hover:bg-primary/15"
                 :variant="selectedSlot?.start === slot.start ? 'default' : 'outline'" @click="selectedSlot = slot">{{ slot.start }}</Button>
             </div>
           </template>

@@ -4,7 +4,6 @@ import type { HTMLAttributes } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
 import { cn } from 'cn'
 import { CalendarCellTrigger, useForwardProps } from 'reka-ui'
-import { buttonVariants } from '../button'
 
 const props = withDefaults(defineProps<CalendarCellTriggerProps & { class?: HTMLAttributes['class'] }>(), {
   as: 'button',
@@ -19,17 +18,18 @@ const forwardedProps = useForwardProps(delegatedProps)
   <CalendarCellTrigger
     data-slot="calendar-cell-trigger"
     :class="cn(
-      buttonVariants({ variant: 'ghost' }),
-      'size-8 p-0 font-normal aria-selected:opacity-100 cursor-default',
+      'h-11 w-full rounded-lg text-base tabular-nums cursor-pointer',
+      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+      'not-aria-disabled:not-data-[selected]:hover:bg-primary/15',
       '[&[data-today]:not([data-selected])]:bg-accent [&[data-today]:not([data-selected])]:text-accent-foreground',
       // Selected
-      'data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:opacity-100 data-[selected]:hover:bg-primary data-[selected]:hover:text-primary-foreground data-[selected]:focus:bg-primary data-[selected]:focus:text-primary-foreground',
+      'data-[selected]:bg-primary data-[selected]:text-white',
       // Disabled
-      'data-[disabled]:text-muted-foreground data-[disabled]:opacity-50',
+      'aria-disabled:cursor-default data-[disabled]:text-muted-foreground data-[disabled]:opacity-50',
       // Unavailable
       'data-[unavailable]:text-destructive-foreground data-[unavailable]:line-through',
       // Outside months
-      'data-[outside-view]:text-muted-foreground',
+      'data-[outside-view]:not-data-[selected]:text-muted-foreground',
       props.class,
     )"
     v-bind="forwardedProps"
