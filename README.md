@@ -98,6 +98,25 @@ docker run -d --name bao -e PORT=9090 -p 127.0.0.1:9090:9090 \
 
 Для пересоздания выполните `docker stop bao`, `docker rm bao` и повторите `docker run` с тем же томом. Без тома база хранится внутри контейнера до его удаления. Если подключаете каталог хоста или том от прежнего образа, остановите прежний сервер и предоставьте UID/GID `65532:65532` права записи в каталог и файлы SQLite. У нового именованного тома права уже настроены.
 
+## Подключение Render MCP к OpenCode
+
+Для работы с опубликованным демо в [opencode.json](./opencode.json) уже настроен [официальный сервер Render MCP](https://render.com/docs/mcp-server): `https://mcp.render.com/mcp`. OpenCode передаёт `Authorization: Bearer {env:RENDER_API_KEY}`. Для локальной разработки и тестов ключ не нужен.
+
+1. В [Render Dashboard → Account Settings → API Keys](https://dashboard.render.com/u/settings?add-api-key) нажмите **Create API key**, задайте имя и выберите workspace с сервисом `by-appointment-only`. Для просмотра сервиса дайте **Services → Web and private services… → Read**; для просмотра статуса и истории деплоев — **Deploys → Deployment information → Read**. Создание сервиса требует **Services → Read & write**, запуск деплоя — **Deploys → Run**; для проверки подключения эти права не нужны. Нажмите **Generate API key** и сохраните ключ в менеджере паролей: Render показывает его целиком только один раз. [Таблица разрешений Render](https://render.com/docs/api-keys#permissions).
+2. Откройте терминал **zsh** в корне репозитория и выполните блок ниже. Вставьте ключ в скрытое приглашение `Render API key:`. Значение не попадёт в команду или историю оболочки. `--standalone` запускает отдельный процесс OpenCode, который наследует переменную; после выхода из блока она не остаётся в родительской оболочке. Не вставляйте ключ в чат, `opencode.json` или файлы проекта.
+
+   ```zsh
+   (
+     set +x
+     read -rs 'RENDER_API_KEY?Render API key: ' || exit 1
+     print
+     export RENDER_API_KEY
+     opencode --standalone --log-level none
+   )
+   ```
+
+3. В открывшейся сессии попросите: «Через Render MCP покажи доступные workspace (`list_workspaces`)». Затем: «Выбери workspace с демо и покажи его сервисы (`list_services`)». Подключение проверено, когда возвращается нужный workspace, а в списке есть `by-appointment-only`. Сам по себе статус `connected` не подтверждает авторизацию. При `unauthorized` проверьте, что ключ действителен и введён при запуске этой сессии; если сервис не виден, проверьте workspace и право **Services → Read**.
+
 ## Команды разработки
 
 Запускайте команды из корня репозитория.
