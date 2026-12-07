@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses } from './types.gen';
+import type { CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, GetMeetingTypeAvailabilityData, GetMeetingTypeAvailabilityErrors, GetMeetingTypeAvailabilityResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -28,3 +28,5 @@ export const createMeetingType = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
+
+export const getMeetingTypeAvailability = <ThrowOnError extends boolean = false>(options: Options<GetMeetingTypeAvailabilityData, ThrowOnError>): RequestResult<GetMeetingTypeAvailabilityResponses, GetMeetingTypeAvailabilityErrors, ThrowOnError> => (options.client ?? client).get<GetMeetingTypeAvailabilityResponses, GetMeetingTypeAvailabilityErrors, ThrowOnError>({ url: '/api/meeting-types/{meetingTypeId}/availability', ...options });

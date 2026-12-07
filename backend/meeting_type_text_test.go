@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
 )
@@ -30,12 +31,10 @@ func TestCreateMeetingTypeTextExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	spec, err := generated.GetSpec()
-	if err != nil {
+	mux := http.NewServeMux()
+	if err := registerAPI(mux, catalog{db: db, now: time.Now}); err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	registerAPI(mux, db, spec)
 	for _, e := range examples {
 		t.Run(e.Name, func(t *testing.T) {
 			normalized := strings.Repeat(e.Text, max(e.Repeat, 1))

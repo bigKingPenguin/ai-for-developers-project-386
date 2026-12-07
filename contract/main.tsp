@@ -45,8 +45,7 @@ model RequestBodyTooLargeBody { code: "request_body_too_large"; }
 model UnsupportedMediaTypeBody { code: "unsupported_media_type"; }
 model InternalErrorBody { code: "internal_error"; }
 model ServiceUnavailableBody { code: "service_unavailable"; }
-alias InternalFailure = Failure<500, InternalErrorBody>;
-alias ServiceUnavailableFailure = Failure<503, ServiceUnavailableBody>;
+alias TechnicalFailure = Failure<500, InternalErrorBody> | Failure<503, ServiceUnavailableBody>;
 alias PostRequestFailure = Failure<400, InvalidRequestBody> | Failure<413, RequestBodyTooLargeBody>
   | Failure<415, UnsupportedMediaTypeBody> | Failure<422, ValidationFailure>;
 
@@ -57,9 +56,34 @@ op createMeetingType(@body body: MeetingTypeInput): {
   @statusCode status: 201;
   @body body: MeetingType;
 } | PostRequestFailure | Failure<409, { code: "duplicate_meeting_type" }>
-  | InternalFailure | ServiceUnavailableFailure;
+  | TechnicalFailure;
 
 @route("/api/meeting-types")
 @get
 @operationId("listMeetingTypes")
-op listMeetingTypes(): MeetingType[] | InternalFailure | ServiceUnavailableFailure;
+op listMeetingTypes(): MeetingType[] | TechnicalFailure;
+
+@pattern("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+scalar MoscowTime extends string;
+
+model Slot {
+  start: MoscowTime;
+  end: MoscowTime;
+}
+
+model AvailabilityDay {
+  date: plainDate;
+  slots: Slot[];
+}
+
+model Availability {
+  @minItems(14) @maxItems(14) days: AvailabilityDay[];
+}
+
+@route("/api/meeting-types/{meetingTypeId}/availability")
+@get
+@operationId("getMeetingTypeAvailability")
+op getMeetingTypeAvailability(@path @minLength(1) meetingTypeId: string): Availability | {
+  @statusCode status: 404;
+  @body body: { code: "meeting_type_not_found" };
+} | TechnicalFailure;

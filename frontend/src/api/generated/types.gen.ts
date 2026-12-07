@@ -4,6 +4,30 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type Availability = {
+    days: [
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay,
+        AvailabilityDay
+    ];
+};
+
+export type AvailabilityDay = {
+    date: string;
+    slots: Array<Slot>;
+};
+
 export type FieldError = {
     field: 'title' | 'description' | 'durationMinutes';
     code: 'required' | 'invalid_type' | 'too_long' | 'must_be_single_line' | 'unsupported_duration';
@@ -31,12 +55,19 @@ export type MeetingTypeInput = {
     [key: string]: unknown;
 };
 
+export type MoscowTime = string;
+
 export type RequestBodyTooLargeBody = {
     code: 'request_body_too_large';
 };
 
 export type ServiceUnavailableBody = {
     code: 'service_unavailable';
+};
+
+export type Slot = {
+    start: MoscowTime;
+    end: MoscowTime;
 };
 
 export type UnsupportedMediaTypeBody = {
@@ -127,3 +158,40 @@ export type CreateMeetingTypeResponses = {
 };
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type GetMeetingTypeAvailabilityData = {
+    body?: never;
+    path: {
+        meetingTypeId: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{meetingTypeId}/availability';
+};
+
+export type GetMeetingTypeAvailabilityErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: {
+        code: 'meeting_type_not_found';
+    };
+    /**
+     * Server error
+     */
+    500: InternalErrorBody;
+    /**
+     * Service unavailable.
+     */
+    503: ServiceUnavailableBody;
+};
+
+export type GetMeetingTypeAvailabilityError = GetMeetingTypeAvailabilityErrors[keyof GetMeetingTypeAvailabilityErrors];
+
+export type GetMeetingTypeAvailabilityResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Availability;
+};
+
+export type GetMeetingTypeAvailabilityResponse = GetMeetingTypeAvailabilityResponses[keyof GetMeetingTypeAvailabilityResponses];

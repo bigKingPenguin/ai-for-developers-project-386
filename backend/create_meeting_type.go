@@ -8,7 +8,6 @@ import (
 	"log"
 	"math/big"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
@@ -39,13 +38,13 @@ func (c catalog) CreateMeetingType(ctx context.Context, req generated.CreateMeet
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(title_key, description_key, duration_minutes) DO NOTHING RETURNING id`,
 		item.Id, item.Title, item.Description, item.DurationMinutes,
-		fold.String(item.Title), fold.String(item.Description), time.Now().UnixNano()).Scan(&item.Id)
+		fold.String(item.Title), fold.String(item.Description), c.now().UnixNano()).Scan(&item.Id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return generated.CreateMeetingType409JSONResponse{Code: generated.DuplicateMeetingType}, nil
 	}
 	if err != nil {
 		log.Printf("create meeting type: %v", err)
-		if isSQLiteBusy(err) {
+		if sqliteBusy(err) {
 			return generated.CreateMeetingType503JSONResponse{Code: generated.ServiceUnavailable}, nil
 		}
 		return generated.CreateMeetingType500JSONResponse{Code: generated.InternalError}, nil

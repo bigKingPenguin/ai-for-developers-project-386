@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
-	"github.com/getkin/kin-openapi/openapi3"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
@@ -30,16 +28,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	spec, err := generated.GetSpec()
-	if err != nil {
-		log.Fatal(err)
-	}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	registerAPI(mux, db, spec)
+	if err := registerAPI(mux, catalog{db: db, now: time.Now}); err != nil {
+		log.Fatal(err)
+	}
 	dist := os.DirFS(*dir)
 	serveFile := func(w http.ResponseWriter, r *http.Request, name string) {
 		info, err := fs.Stat(dist, name)
@@ -67,11 +63,15 @@ func main() {
 	log.Fatal(server.Serve(listener))
 }
 
-func registerAPI(mux *http.ServeMux, db *sql.DB, spec *openapi3.T) {
+func registerAPI(mux *http.ServeMux, handler catalog) error {
+	spec, err := generated.GetSpec()
+	if err != nil {
+		return err
+	}
 	validate := middleware.OapiRequestValidatorWithOptions(spec, &middleware.Options{
 		ErrorHandlerWithOpts: apiValidationError,
 	})
-	strict := generated.NewStrictHandlerWithOptions(catalog{db}, nil, generated.StrictHTTPServerOptions{
+	strict := generated.NewStrictHandlerWithOptions(handler, nil, generated.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { invalidRequest(w) },
 		ResponseErrorHandlerFunc: internalError,
 	})
@@ -80,4 +80,5 @@ func registerAPI(mux *http.ServeMux, db *sql.DB, spec *openapi3.T) {
 		// Последний middleware оборачивает предыдущие: сначала байты, затем схема.
 		Middlewares: []generated.MiddlewareFunc{validate, checkPostBody(spec)},
 	})
+	return nil
 }

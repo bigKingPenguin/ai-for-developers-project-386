@@ -3,8 +3,8 @@ import { createApp } from 'vue'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../src/App.vue'
 
-const list = vi.hoisted(() => vi.fn())
-vi.mock('../src/api/generated', () => ({ listMeetingTypes: list }))
+const { list, availability } = vi.hoisted(() => ({ list: vi.fn(), availability: vi.fn() }))
+vi.mock('../src/api/generated', () => ({ listMeetingTypes: list, getMeetingTypeAvailability: availability }))
 let app: ReturnType<typeof createApp>
 
 function openCatalog() {
@@ -20,6 +20,85 @@ const success = (data: unknown) => ({ response: Response.json(data), data })
 afterEach(() => {
   app.unmount()
   list.mockReset()
+  availability.mockReset()
+})
+
+const days = Array.from({ length: 14 }, (_, i) => ({
+  date: `2026-12-${14 + i}`,
+  slots: i < 2 ? [{ start: '11:00', end: '11:30' }] : [],
+}))
+
+async function selectSecondType() {
+  list.mockResolvedValueOnce(success([
+    { id: 'a', title: 'Консультация', description: 'Собеседование', durationMinutes: 60 },
+    { id: 'z', title: 'Консультация', description: 'Резюме', durationMinutes: 30 },
+  ]))
+  openCatalog()
+  await vi.waitFor(() => expect(text()).toContain('Резюме'))
+  const second = document.querySelectorAll('li')[1]
+  const choose = second.querySelector('button')
+  expect(choose?.textContent.trim()).toBe('Выбрать')
+  choose!.click()
+}
+
+function button(label: string) {
+  const result = [...document.querySelectorAll('main button')].find(el => el.textContent.trim() === label)
+  expect(result, `кнопка «${label}»`).toBeDefined()
+  return result as HTMLButtonElement
+}
+
+test('гость выбирает одноимённый тип по ID, доступную дату и слот по МСК', async () => {
+  availability.mockResolvedValueOnce(success({ days }))
+  await selectSecondType()
+  await vi.waitFor(() => expect(text()).toContain('2026-12-27'))
+  expect(availability).toHaveBeenCalledWith(expect.objectContaining({ path: { meetingTypeId: 'z' } }))
+  expect(text()).toContain('Часовой пояс: МСК (UTC+3)')
+  for (const day of days) expect(button(day.date).disabled).toBe(!day.slots.length)
+  button('2026-12-14').click()
+  await vi.waitFor(() => button('11:00–11:30').click())
+  await vi.waitFor(() => expect(button('11:00–11:30').getAttribute('aria-pressed')).toBe('true'))
+  button('2026-12-15').click()
+  await vi.waitFor(() => expect(button('11:00–11:30').getAttribute('aria-pressed')).toBe('false'))
+})
+
+test('всё окно занято: гость видит все даты и возвращается в каталог', async () => {
+  availability.mockResolvedValueOnce(success({ days: days.map(day => ({ ...day, slots: [] })) }))
+  await selectSecondType()
+  await vi.waitFor(() => expect(text()).toContain('Нет свободного времени'))
+  for (const day of days) expect(button(day.date).disabled).toBe(true)
+  button('В каталог').click()
+  await vi.waitFor(() => expect(text()).toContain('Собеседование'))
+})
+
+test.each([
+  ['нет ответа', { error: new Error('offline') }],
+  ['неизвестный тип при неверном статусе', { error: { code: 'meeting_type_not_found' }, response: Response.json({}, { status: 500 }) }],
+  ['HTML', { data: { days }, response: new Response('ok', { headers: { 'content-type': 'text/html' } }) }],
+  ['неполное окно', success({ days: [] })],
+  ['нет интервала', success({ days: days.map(day => ({ ...day, slots: [{}] })) })],
+])('ошибка доступности (%s): гость отличает сбой от пустого окна и повторяет GET', async (_, result) => {
+  availability.mockResolvedValueOnce(result).mockResolvedValueOnce(success({ days }))
+  await selectSecondType()
+  await vi.waitFor(() => expect(text()).toContain('Не удалось загрузить доступное время'))
+  expect(text()).not.toContain('Нет свободного времени')
+  button('Попробовать снова').click()
+  await vi.waitFor(() => expect(text()).toContain('2026-12-27'))
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(availability).toHaveBeenCalledTimes(2)
+})
+
+test('при 404 meeting_type_not_found гость выбирает тип из обновлённого каталога', async () => {
+  const error = { code: 'meeting_type_not_found' }
+  availability.mockResolvedValueOnce({ error, response: Response.json(error, { status: 404 }) })
+  const chosen = selectSecondType()
+  list.mockResolvedValueOnce(success([
+    { id: 'new', title: 'Вводная', description: 'Знакомство', durationMinutes: 15 },
+  ]))
+  await chosen
+  await vi.waitFor(() => expect(text()).toContain('Знакомство'))
+  expect(text()).toContain('Выберите другой тип встречи')
+  expect(text()).not.toContain('Резюме')
+  expect(button('Выбрать').disabled).toBe(false)
 })
 
 test('гость отличает загрузку от пустого каталога', async () => {
