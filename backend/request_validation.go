@@ -13,6 +13,7 @@ import (
 
 	"github.com/bigKingPenguin/ai-for-developers-project-386/backend/internal/api/generated"
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
@@ -79,6 +80,11 @@ func readPostObject(w http.ResponseWriter, r *http.Request, fields openapi3.Sche
 }
 
 func apiValidationError(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ middleware.ErrorHandlerOpts) {
+	var parse *openapi3filter.ParseError
+	if errors.As(err, &parse) && parse.Kind == openapi3filter.KindInvalidFormat {
+		invalidRequest(w)
+		return
+	}
 	var schema *openapi3.SchemaError
 	if errors.As(err, &schema) && len(schema.JSONPointer()) == 1 {
 		field := generated.FieldErrorField(schema.JSONPointer()[0])

@@ -59,3 +59,50 @@ test('Tab последовательно выделяет ссылки и кно
     }
   }
 })
+
+test('после закрытия формы фокус возвращается на «Создать тип»', async (context) => {
+  const server = await startServer()
+  context.after(server.close)
+  const browser = await chromium.launch()
+  context.after(() => browser.close())
+  const page = await browser.newPage({ baseURL: server.address })
+  await page.goto('/manage')
+  const opener = page.getByRole('button', { name: 'Создать тип', exact: true })
+  const dialog = page.getByRole('dialog')
+  for (const action of ['Escape', 'Отмена', 'Сохранить']) {
+    await opener.click()
+    await dialog.waitFor()
+    if (action === 'Escape') {
+      await page.keyboard.press('Escape')
+    } else {
+      if (action === 'Сохранить') {
+        await dialog.getByLabel('Название').fill('Консультация')
+        await dialog.getByLabel('Описание').fill('Обсуждение')
+      }
+      await dialog.getByRole('button', { name: action }).click()
+    }
+    await dialog.waitFor({ state: 'hidden' })
+    assert.ok(await opener.evaluate(el => el === document.activeElement), action)
+  }
+})
+
+test('выбранный раздел управления выделен до и после переключения', async (context) => {
+  const server = await startServer()
+  context.after(server.close)
+  const browser = await chromium.launch()
+  context.after(() => browser.close())
+  const page = await browser.newPage({ baseURL: server.address })
+  await page.goto('/manage')
+  const group = page.getByRole('group', { name: 'Раздел управления' })
+  const colors = async () => group.getByRole('button').evaluateAll(async buttons => {
+    await Promise.all(buttons.flatMap(el => el.getAnimations().map(animation => animation.finished)))
+    return buttons.map(el => getComputedStyle(el).backgroundColor)
+  })
+  await group.waitFor()
+  assert.equal(await group.getByRole('button', { pressed: true }).innerText(), 'Типы встреч')
+  const [selected, idle] = await colors()
+  assert.notEqual(selected, idle)
+  await group.getByRole('button', { name: 'Предстоящие встречи' }).press('Enter')
+  assert.equal(await group.getByRole('button', { pressed: true }).innerText(), 'Предстоящие встречи')
+  assert.deepEqual(await colors(), [idle, selected])
+})

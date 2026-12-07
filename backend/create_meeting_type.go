@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"math/big"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -52,17 +52,25 @@ func (c catalog) CreateMeetingType(ctx context.Context, req generated.CreateMeet
 	return generated.CreateMeetingType201JSONResponse(item), nil
 }
 
-// JSON допускает и 3e1, и 30.0. Сравнение точного числа не округляет дробь до 30.
 func meetingDuration(n json.Number) (generated.MeetingTypeDurationMinutes, generated.FieldErrorCode) {
-	number, ok := new(big.Rat).SetString(n.String())
-	if !ok || !number.IsInt() {
+	mantissa, power, _ := strings.Cut(strings.ToLower(n.String()), "e")
+	whole, fraction, _ := strings.Cut(strings.TrimPrefix(mantissa, "-"), ".")
+	digits := strings.TrimRight(whole+fraction, "0")
+	if digits == "" {
+		return 0, generated.UnsupportedDuration
+	}
+	// После последней ненулевой цифры точка может сдвинуться влево только
+	// на число завершающих нулей. Степень не разворачиваем: при переполнении
+	// ParseInt насыщается, а мантисса ограничена размером тела запроса.
+	exponent, _ := strconv.ParseInt(power, 10, 32)
+	if exponent < int64(len(digits)-len(whole)) {
 		return 0, generated.InvalidType
 	}
-	if number.Num().IsInt64() {
-		value := generated.MeetingTypeDurationMinutes(number.Num().Int64())
-		if value.Valid() {
-			return value, ""
-		}
+	// Целое уже проверено точно: только 15, 30 и 60 могут округлиться в эти значения.
+	number, _ := n.Float64()
+	value := generated.MeetingTypeDurationMinutes(number)
+	if value.Valid() {
+		return value, ""
 	}
 	return 0, generated.UnsupportedDuration
 }
