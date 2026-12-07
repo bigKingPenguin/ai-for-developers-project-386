@@ -42,7 +42,13 @@ export type CreateAppointmentInput = {
     meetingTypeId: string;
     date: string;
     start: MoscowTime;
+    /**
+     * Trim leading and trailing Unicode whitespace, then require a single line of 1–100 Unicode code points.
+     */
     guestName: string;
+    /**
+     * Trim leading and trailing Unicode whitespace, then require one syntactically valid email address.
+     */
     guestEmail: string;
     [key: string]: unknown;
 };
@@ -68,7 +74,13 @@ export type MeetingType = {
 };
 
 export type MeetingTypeInput = {
+    /**
+     * Trim leading and trailing Unicode whitespace, then require a single line of 1–100 Unicode code points.
+     */
     title: string;
+    /**
+     * Trim leading and trailing Unicode whitespace, then require 1–500 Unicode code points. Preserve internal spaces and line breaks.
+     */
     description: string;
     durationMinutes: 15 | 30 | 60;
     [key: string]: unknown;

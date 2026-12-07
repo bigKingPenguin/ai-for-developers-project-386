@@ -17,7 +17,9 @@ model MeetingType {
 }
 
 model MeetingTypeInput {
+  /** Trim leading and trailing Unicode whitespace, then require a single line of 1–100 Unicode code points. */
   title: MeetingType.title;
+  /** Trim leading and trailing Unicode whitespace, then require 1–500 Unicode code points. Preserve internal spaces and line breaks. */
   description: MeetingType.description;
   // Keep the original JSON number until the integer check, without float rounding.
   @extension("x-go-type", "json.Number")
@@ -96,7 +98,9 @@ model CreateAppointmentInput {
   // Keep the text for calendar validation even if a decoder skips format checks.
   @extension("x-go-type", "string") date: plainDate;
   start: MoscowTime;
+  /** Trim leading and trailing Unicode whitespace, then require a single line of 1–100 Unicode code points. */
   guestName: string;
+  /** Trim leading and trailing Unicode whitespace, then require one syntactically valid email address. */
   guestEmail: string;
   ...Record<never>;
 }
