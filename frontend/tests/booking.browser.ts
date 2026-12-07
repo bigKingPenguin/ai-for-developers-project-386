@@ -50,6 +50,10 @@ async function bookingJourney(context: TestContext, viewport: { width: number, h
   await page.getByText('Тип встречи создан', { exact: true }).waitFor()
   await page.getByRole('listitem').getByText(description, { exact: true }).waitFor()
   assert.equal(await headingTop(), top)
+  const tabsBox = (await page.getByRole('tablist').boundingBox())!
+  const panelBox = (await page.getByRole('tabpanel').boundingBox())!
+  assert.ok(panelBox.y >= tabsBox.y + tabsBox.height, 'Содержимое размещено под вкладками')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
 
   await page.goto('/book')
   const type = page.getByRole('listitem').filter({ hasText: description })
